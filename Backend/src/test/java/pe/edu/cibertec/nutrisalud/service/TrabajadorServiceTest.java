@@ -7,6 +7,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Sort;
+import pe.edu.cibertec.nutrisalud.controller.TrabajadorController;
 import pe.edu.cibertec.nutrisalud.dto.TrabajadorRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.TrabajadorResponseDTO;
 import pe.edu.cibertec.nutrisalud.entity.Empresa;
@@ -14,11 +16,14 @@ import pe.edu.cibertec.nutrisalud.entity.TipoDocumento;
 import pe.edu.cibertec.nutrisalud.entity.Trabajador;
 import pe.edu.cibertec.nutrisalud.exception.DocumentoDuplicadoException;
 import pe.edu.cibertec.nutrisalud.exception.EmpresaNoEncontradaException;
+import pe.edu.cibertec.nutrisalud.exception.TrabajadorConReferenciasException;
+import pe.edu.cibertec.nutrisalud.exception.TrabajadorNoEncontradoException;
 import pe.edu.cibertec.nutrisalud.mapper.TrabajadorMapper;
 import pe.edu.cibertec.nutrisalud.repository.EmpresaRepository;
 import pe.edu.cibertec.nutrisalud.repository.TrabajadorRepository;
 
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -85,5 +90,109 @@ class TrabajadorServiceTest {
 
         assertThrows(DocumentoDuplicadoException.class, () -> servicio.registrar(solicitud));
         verify(trabajadores, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void listaLosTrabajadoresOrdenadosPorId() {
+        Trabajador trabajador = trabajadorRegistrado();
+        when(trabajadores.findAll(Sort.by("id"))).thenReturn(List.of(trabajador));
+
+        assertEquals(List.of("01234567"), servicio.listar().stream()
+                .map(TrabajadorResponseDTO::nroDocumento).toList());
+    }
+
+    @Test
+    void consultaUnTrabajadorPorId() {
+        when(trabajadores.findById(9L)).thenReturn(Optional.of(trabajadorRegistrado()));
+
+        assertEquals("01234567", servicio.consultar(9L).nroDocumento());
+        assertThrows(TrabajadorNoEncontradoException.class, () -> servicio.consultar(10L));
+    }
+
+    @Test
+    void buscaDocumentoConCerosIniciales() {
+        when(trabajadores.findAllByNroDocumentoOrderByIdAsc("01234567"))
+                .thenReturn(List.of(trabajadorRegistrado()));
+
+        var respuesta = new TrabajadorController(servicio).buscar("01234567");
+
+        assertEquals(List.of("01234567"), respuesta.trabajadores().stream()
+                .map(TrabajadorResponseDTO::nroDocumento).toList());
+        assertNull(respuesta.mensaje());
+    }
+
+    @Test
+    void devuelveMensajeCuandoNoHayCoincidencias() {
+        when(trabajadores.findAllByNroDocumentoOrderByIdAsc("00000000")).thenReturn(List.of());
+
+        var respuesta = new TrabajadorController(servicio).buscar("00000000");
+
+        assertTrue(respuesta.trabajadores().isEmpty());
+        assertEquals("No se encontraron trabajadores con ese documento", respuesta.mensaje());
+    }
+
+    @Test
+    void actualizaTrabajadorConSuMismoDocumento() {
+        Trabajador trabajador = trabajadorRegistrado();
+        when(trabajadores.buscarConBloqueoDeEscritura(9L)).thenReturn(Optional.of(trabajador));
+        when(empresas.findById(7L)).thenReturn(Optional.of(empresa));
+        when(trabajadores.saveAndFlush(trabajador)).thenReturn(trabajador);
+
+        var respuesta = servicio.actualizar(9L, solicitud);
+
+        assertEquals("ana@example.test", respuesta.correo());
+        assertEquals("01234567", respuesta.nroDocumento());
+        verify(trabajadores).existsByTipoDocumentoAndNroDocumentoAndIdNot(TipoDocumento.DNI, "01234567", 9L);
+    }
+
+    @Test
+    void rechazaEditarConDocumentoDeOtroTrabajador() {
+        Trabajador trabajador = trabajadorRegistrado();
+        when(trabajadores.buscarConBloqueoDeEscritura(9L)).thenReturn(Optional.of(trabajador));
+        when(empresas.findById(7L)).thenReturn(Optional.of(empresa));
+        when(trabajadores.existsByTipoDocumentoAndNroDocumentoAndIdNot(TipoDocumento.DNI, "01234567", 9L))
+                .thenReturn(true);
+
+        assertThrows(DocumentoDuplicadoException.class, () -> servicio.actualizar(9L, solicitud));
+        assertEquals("anterior@example.test", trabajador.getCorreo());
+        verify(trabajadores, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rechazaEditarTrabajadorInexistente() {
+        when(trabajadores.buscarConBloqueoDeEscritura(9L)).thenReturn(Optional.empty());
+
+        assertThrows(TrabajadorNoEncontradoException.class, () -> servicio.actualizar(9L, solicitud));
+        verifyNoInteractions(empresas);
+    }
+
+    @Test
+    void eliminaUnTrabajadorExistente() {
+        when(trabajadores.eliminarPorId(9L)).thenReturn(1);
+
+        assertDoesNotThrow(() -> servicio.eliminar(9L));
+        verify(trabajadores).eliminarPorId(9L);
+    }
+
+    @Test
+    void rechazaEliminarTrabajadorInexistente() {
+        when(trabajadores.eliminarPorId(9L)).thenReturn(0);
+
+        assertThrows(TrabajadorNoEncontradoException.class, () -> servicio.eliminar(9L));
+    }
+
+    @Test
+    void traduceLaRestriccionQueProtegeUnaEvaluacionAsociada() {
+        var errorSql = new SQLException("Violación de clave foránea", "23000", 1451);
+        var restriccion = new ConstraintViolationException("Eliminación rechazada", errorSql, null);
+        when(trabajadores.eliminarPorId(9L))
+                .thenThrow(new DataIntegrityViolationException("Eliminación rechazada", restriccion));
+
+        assertThrows(TrabajadorConReferenciasException.class, () -> servicio.eliminar(9L));
+    }
+
+    private Trabajador trabajadorRegistrado() {
+        return new Trabajador(empresa, TipoDocumento.DNI, "01234567", "Ana", "Torres",
+                "anterior@example.test", null, null, null);
     }
 }
