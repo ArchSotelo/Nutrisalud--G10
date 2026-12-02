@@ -58,6 +58,11 @@ public class ManejadorGlobalExcepciones {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, excepcion.getMessage());
     }
 
+    @ExceptionHandler(SaltoVerticalInvalidoException.class)
+    public ProblemDetail saltoVerticalInvalido(SaltoVerticalInvalidoException excepcion) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, excepcion.getMessage());
+    }
+
     private ErrorCampo aErrorCampo(FieldError error) {
         String campo = "dniValido".equals(error.getField()) ? "nroDocumento" : error.getField();
         return new ErrorCampo(campo, error.getDefaultMessage());

@@ -1,0 +1,125 @@
+package pe.edu.cibertec.nutrisalud.controller;
+
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=${TEST_DB_URL}",
+        "spring.datasource.username=${TEST_DB_USERNAME}",
+        "spring.datasource.password=${TEST_DB_PASSWORD}"
+})
+@AutoConfigureMockMvc
+@EnabledIfEnvironmentVariable(named = "TEST_DB_URL", matches = ".*/nutrisalud_v4_test(\\?.*)?")
+class SaltoVerticalMySqlTest {
+    private static final String RUC = "00000000997";
+    private static final String CORREO_MEDICO = "medico.hu07@example.test";
+    private static final String DOCUMENTO = "00129007";
+
+    @Autowired private MockMvc mvc;
+    @Autowired private JdbcTemplate jdbc;
+    private Long trabajador;
+    private Long medico;
+
+    @BeforeEach
+    void preparar() {
+        jdbc.update("INSERT INTO empresa (razon_social, ruc) VALUES ('Empresa HU07', ?)", RUC);
+        Long empresa = jdbc.queryForObject("SELECT id_empresa FROM empresa WHERE ruc = ?", Long.class, RUC);
+        jdbc.update("""
+                INSERT INTO trabajador (id_empresa, nro_documento, nombres, apellidos, correo)
+                VALUES (?, ?, 'Ana', 'Prueba', 'ana.hu07@example.test')
+                """, empresa, DOCUMENTO);
+        trabajador = jdbc.queryForObject("SELECT id_trabajador FROM trabajador WHERE id_empresa = ?",
+                Long.class, empresa);
+
+        jdbc.update("""
+                INSERT INTO usuario (nombres, apellidos, correo, contrasena_hash, rol)
+                VALUES ('Médico', 'Prueba', ?, 'prueba', 'MEDICO')
+                """, CORREO_MEDICO);
+        medico = jdbc.queryForObject("SELECT id_usuario FROM usuario WHERE correo = ?", Long.class, CORREO_MEDICO);
+    }
+
+    @AfterEach
+    void limpiar() {
+        if (trabajador != null) {
+            jdbc.update("DELETE FROM evaluacion_salto_vertical WHERE id_trabajador = ?", trabajador);
+            jdbc.update("DELETE FROM trabajador WHERE id_trabajador = ?", trabajador);
+        }
+        if (medico != null) {
+            jdbc.update("DELETE FROM usuario WHERE id_usuario = ?", medico);
+        }
+        jdbc.update("DELETE FROM empresa WHERE ruc = ?", RUC);
+    }
+
+    @Test
+    void guardaLasMedidasAsociadasConElTrabajador() throws Exception {
+        mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+                        .content(solicitud(trabajador, medico, "70", "200", "240")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.idSalto").isNumber())
+                .andExpect(jsonPath("$.idTrabajador").value(trabajador))
+                .andExpect(jsonPath("$.idUsuario").value(medico))
+                .andExpect(jsonPath("$.fechaEvaluacion").isString())
+                .andExpect(jsonPath("$.alturaSaltoCm").value(40.0))
+                .andExpect(jsonPath("$.indicadorRendimiento").value(3544.0));
+
+        assertEquals(new BigDecimal("3544.00"), jdbc.queryForObject("""
+                SELECT indicador_rendimiento FROM evaluacion_salto_vertical
+                WHERE id_trabajador = ? AND id_usuario = ?
+                """, BigDecimal.class, trabajador, medico));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "null, 200, 240", "70, null, 240", "70, 200, null", "29.99, 200, 240",
+            "70, 0, 240", "70, 200, 350.01", "70, 200, 240.001",
+            "70, 200, 200", "30, 200, 201"
+    })
+    void rechazaMedidasInvalidas(String masa, String pie, String salto) throws Exception {
+        mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+                        .content(solicitud(trabajador, medico, masa, pie, salto)))
+                .andExpect(status().isBadRequest());
+        verificarSinSaltos();
+    }
+
+    @Test
+    void rechazaTrabajadorInexistenteOMedicoInactivo() throws Exception {
+        mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+                        .content(solicitud(Long.MAX_VALUE, medico, "70", "200", "240")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Trabajador no encontrado"));
+
+        jdbc.update("UPDATE usuario SET estado = FALSE WHERE id_usuario = ?", medico);
+        mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+                        .content(solicitud(trabajador, medico, "70", "200", "240")))
+                .andExpect(status().isNotFound());
+        verificarSinSaltos();
+    }
+
+    private void verificarSinSaltos() {
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM evaluacion_salto_vertical WHERE id_trabajador = ?",
+                Integer.class, trabajador));
+    }
+
+    private String solicitud(Long idTrabajador, Long idUsuario, String masa, String pie, String salto) {
+        return """
+                {
+                  "idTrabajador": %d, "idUsuario": %d,
+                  "masaKg": %s, "alcancePieCm": %s, "alcanceSaltoCm": %s
+                }
+                """.formatted(idTrabajador, idUsuario, masa, pie, salto);
+    }
+}

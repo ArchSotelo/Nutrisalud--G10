@@ -1,0 +1,24 @@
+package pe.edu.cibertec.nutrisalud.controller;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import pe.edu.cibertec.nutrisalud.dto.SaltoVerticalRequestDTO;
+import pe.edu.cibertec.nutrisalud.dto.SaltoVerticalResponseDTO;
+import pe.edu.cibertec.nutrisalud.service.SaltoVerticalService;
+
+@RestController
+@RequestMapping("/api/evaluaciones-salto-vertical")
+public class SaltoVerticalController {
+    private final SaltoVerticalService servicio;
+
+    public SaltoVerticalController(SaltoVerticalService servicio) {
+        this.servicio = servicio;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public SaltoVerticalResponseDTO registrar(@Valid @RequestBody SaltoVerticalRequestDTO solicitud) {
+        return servicio.registrar(solicitud);
+    }
+}
