@@ -16,6 +16,11 @@ public class SaltoVerticalController {
         this.servicio = servicio;
     }
 
+    @GetMapping("/{id}")
+    public SaltoVerticalResponseDTO consultar(@PathVariable Long id) {
+        return servicio.consultar(id);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public SaltoVerticalResponseDTO registrar(@Valid @RequestBody SaltoVerticalRequestDTO solicitud) {

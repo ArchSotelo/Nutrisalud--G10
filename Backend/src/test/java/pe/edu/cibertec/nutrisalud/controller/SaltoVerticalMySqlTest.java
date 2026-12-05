@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -74,7 +75,9 @@ class SaltoVerticalMySqlTest {
                 .andExpect(jsonPath("$.idUsuario").value(medico))
                 .andExpect(jsonPath("$.fechaEvaluacion").isString())
                 .andExpect(jsonPath("$.alturaSaltoCm").value(40.0))
-                .andExpect(jsonPath("$.indicadorRendimiento").value(3544.0));
+                .andExpect(jsonPath("$.unidadAlturaSalto").value("cm"))
+                .andExpect(jsonPath("$.indicadorRendimiento").value(3544.0))
+                .andExpect(jsonPath("$.unidadIndicadorRendimiento").value("W"));
 
         assertEquals(new BigDecimal("3544.00"), jdbc.queryForObject("""
                 SELECT indicador_rendimiento FROM evaluacion_salto_vertical
@@ -107,6 +110,41 @@ class SaltoVerticalMySqlTest {
                         .content(solicitud(trabajador, medico, "70", "200", "240")))
                 .andExpect(status().isNotFound());
         verificarSinSaltos();
+    }
+
+    @Test
+    void consultaUnaEvaluacionGuardadaConSusUnidades() throws Exception {
+        jdbc.update("""
+                INSERT INTO evaluacion_salto_vertical
+                    (id_trabajador, id_usuario, masa_kg, alcance_pie_cm, alcance_salto_cm,
+                     altura_salto_cm, indicador_rendimiento, observaciones)
+                VALUES (?, ?, 70, 200, 240, 40, 3544, 'Prueba registrada')
+                """, trabajador, medico);
+        Long id = jdbc.queryForObject(
+                "SELECT id_salto FROM evaluacion_salto_vertical WHERE id_trabajador = ?", Long.class, trabajador);
+
+        mvc.perform(get("/api/evaluaciones-salto-vertical/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idSalto").value(id))
+                .andExpect(jsonPath("$.idTrabajador").value(trabajador))
+                .andExpect(jsonPath("$.idUsuario").value(medico))
+                .andExpect(jsonPath("$.fechaEvaluacion").isString())
+                .andExpect(jsonPath("$.masaKg").value(70.0))
+                .andExpect(jsonPath("$.alcancePieCm").value(200.0))
+                .andExpect(jsonPath("$.alcanceSaltoCm").value(240.0))
+                .andExpect(jsonPath("$.alturaSaltoCm").value(40.0))
+                .andExpect(jsonPath("$.unidadAlturaSalto").value("cm"))
+                .andExpect(jsonPath("$.indicadorRendimiento").value(3544.0))
+                .andExpect(jsonPath("$.unidadIndicadorRendimiento").value("W"))
+                .andExpect(jsonPath("$.observaciones").value("Prueba registrada"));
+    }
+
+    @Test
+    void devuelve404SiNoExisteLaEvaluacion() throws Exception {
+        mvc.perform(get("/api/evaluaciones-salto-vertical/{id}", Long.MAX_VALUE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail")
+                        .value("No existe una evaluación de salto vertical con ID " + Long.MAX_VALUE));
     }
 
     private void verificarSinSaltos() {

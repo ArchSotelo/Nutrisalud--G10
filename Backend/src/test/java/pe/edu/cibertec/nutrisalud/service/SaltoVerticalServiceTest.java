@@ -13,6 +13,7 @@ import pe.edu.cibertec.nutrisalud.entity.EvaluacionSaltoVertical;
 import pe.edu.cibertec.nutrisalud.entity.Trabajador;
 import pe.edu.cibertec.nutrisalud.entity.Usuario;
 import pe.edu.cibertec.nutrisalud.exception.SaltoVerticalInvalidoException;
+import pe.edu.cibertec.nutrisalud.exception.SaltoVerticalNoEncontradoException;
 import pe.edu.cibertec.nutrisalud.mapper.SaltoVerticalMapper;
 import pe.edu.cibertec.nutrisalud.repository.EvaluacionSaltoVerticalRepository;
 import pe.edu.cibertec.nutrisalud.repository.TrabajadorRepository;
@@ -54,6 +55,14 @@ class SaltoVerticalServiceTest {
         assertThrows(SaltoVerticalInvalidoException.class,
                 () -> servicio().registrar(solicitud(masa, pie, salto)));
         verifyNoInteractions(trabajadores, usuarios, evaluaciones);
+    }
+
+    @Test
+    void rechazaConsultarUnaEvaluacionInexistente() {
+        when(evaluaciones.findById(10L)).thenReturn(Optional.empty());
+
+        assertThrows(SaltoVerticalNoEncontradoException.class, () -> servicio().consultar(10L));
+        verifyNoInteractions(trabajadores, usuarios);
     }
 
     private SaltoVerticalService servicio() {

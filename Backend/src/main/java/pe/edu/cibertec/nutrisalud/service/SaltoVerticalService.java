@@ -14,6 +14,7 @@ import pe.edu.cibertec.nutrisalud.entity.Trabajador;
 import pe.edu.cibertec.nutrisalud.entity.Usuario;
 import pe.edu.cibertec.nutrisalud.exception.MedicoNoEncontradoException;
 import pe.edu.cibertec.nutrisalud.exception.SaltoVerticalInvalidoException;
+import pe.edu.cibertec.nutrisalud.exception.SaltoVerticalNoEncontradoException;
 import pe.edu.cibertec.nutrisalud.exception.TrabajadorNoEncontradoException;
 import pe.edu.cibertec.nutrisalud.mapper.SaltoVerticalMapper;
 import pe.edu.cibertec.nutrisalud.repository.EvaluacionSaltoVerticalRepository;
@@ -38,6 +39,13 @@ public class SaltoVerticalService {
         this.usuarios = usuarios;
         this.evaluaciones = evaluaciones;
         this.mapper = mapper;
+    }
+
+    @Transactional(readOnly = true)
+    public SaltoVerticalResponseDTO consultar(Long id) {
+        return evaluaciones.findById(id)
+                .map(mapper::aRespuesta)
+                .orElseThrow(() -> new SaltoVerticalNoEncontradoException(id));
     }
 
     @Transactional
