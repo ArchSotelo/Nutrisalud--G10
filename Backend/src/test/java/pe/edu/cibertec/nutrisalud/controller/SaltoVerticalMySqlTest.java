@@ -1,5 +1,6 @@
 package pe.edu.cibertec.nutrisalud.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +32,7 @@ class SaltoVerticalMySqlTest {
     private static final String DOCUMENTO = "00129007";
 
     @Autowired private MockMvc mvc;
+    @Autowired private ObjectMapper json;
     @Autowired private JdbcTemplate jdbc;
     private Long trabajador;
     private Long medico;
@@ -137,6 +139,30 @@ class SaltoVerticalMySqlTest {
                 .andExpect(jsonPath("$.indicadorRendimiento").value(3544.0))
                 .andExpect(jsonPath("$.unidadIndicadorRendimiento").value("W"))
                 .andExpect(jsonPath("$.observaciones").value("Prueba registrada"));
+    }
+
+    @Test
+    void recuperaLaPruebaRecienGuardadaConLaMismaFechaYResultados() throws Exception {
+        var registrada = mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+                        .content(solicitud(trabajador, medico, "70", "200", "240")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.idSalto").isNumber())
+                .andExpect(jsonPath("$.fechaEvaluacion").isString())
+                .andExpect(jsonPath("$.trabajador.nombres").value("Ana"))
+                .andExpect(jsonPath("$.trabajador.apellidos").value("Prueba"))
+                .andReturn().getResponse();
+
+        var resultado = json.readTree(registrada.getContentAsByteArray());
+        mvc.perform(get("/api/evaluaciones-salto-vertical/{id}", resultado.path("idSalto").asLong()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idTrabajador").value(trabajador))
+                .andExpect(jsonPath("$.trabajador.nombres").value("Ana"))
+                .andExpect(jsonPath("$.trabajador.apellidos").value("Prueba"))
+                .andExpect(jsonPath("$.fechaEvaluacion").value(resultado.path("fechaEvaluacion").asText()))
+                .andExpect(jsonPath("$.alturaSaltoCm").value(40.0))
+                .andExpect(jsonPath("$.unidadAlturaSalto").value("cm"))
+                .andExpect(jsonPath("$.indicadorRendimiento").value(3544.0))
+                .andExpect(jsonPath("$.unidadIndicadorRendimiento").value("W"));
     }
 
     @Test

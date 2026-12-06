@@ -33,6 +33,8 @@ class SaltoVerticalServiceTest {
         Trabajador trabajador = mock(Trabajador.class);
         Usuario medico = mock(Usuario.class);
         when(trabajador.getId()).thenReturn(1L);
+        when(trabajador.getNombres()).thenReturn("Ana");
+        when(trabajador.getApellidos()).thenReturn("Torres");
         when(medico.getId()).thenReturn(2L);
         when(trabajadores.buscarConBloqueoDeLectura(1L)).thenReturn(Optional.of(trabajador));
         when(usuarios.findByIdAndRolAndEstadoTrue(2L, "MEDICO")).thenReturn(Optional.of(medico));
@@ -42,6 +44,8 @@ class SaltoVerticalServiceTest {
 
         assertEquals(1L, respuesta.idTrabajador());
         assertEquals(2L, respuesta.idUsuario());
+        assertEquals("Ana", respuesta.trabajador().nombres());
+        assertEquals("Torres", respuesta.trabajador().apellidos());
         assertEquals(new BigDecimal("40.01"), respuesta.alturaSaltoCm());
         assertEquals(new BigDecimal("3544.61"), respuesta.indicadorRendimiento());
         assertNotNull(respuesta.fechaEvaluacion());

@@ -7,7 +7,11 @@ import java.time.Instant;
 public record SaltoVerticalResponseDTO(
         Long idSalto, Long idTrabajador, Long idUsuario, Instant fechaEvaluacion,
         BigDecimal masaKg, BigDecimal alcancePieCm, BigDecimal alcanceSaltoCm,
-        BigDecimal alturaSaltoCm, BigDecimal indicadorRendimiento, String observaciones) {
+        BigDecimal alturaSaltoCm, BigDecimal indicadorRendimiento, String observaciones,
+        IdentificacionTrabajador trabajador) {
+
+    public record IdentificacionTrabajador(String nombres, String apellidos) {
+    }
 
     @JsonProperty("unidadAlturaSalto")
     public String unidadAlturaSalto() {

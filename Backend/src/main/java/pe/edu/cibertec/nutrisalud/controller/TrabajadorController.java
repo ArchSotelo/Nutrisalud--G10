@@ -1,5 +1,6 @@
 package pe.edu.cibertec.nutrisalud.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.util.List;
@@ -12,6 +13,7 @@ import pe.edu.cibertec.nutrisalud.service.TrabajadorService;
 
 @RestController
 @RequestMapping("/api/trabajadores")
+@Tag(name = "Trabajadores")
 public class TrabajadorController {
     private final TrabajadorService servicio;
 

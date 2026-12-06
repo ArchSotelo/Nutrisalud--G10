@@ -1,5 +1,6 @@
 package pe.edu.cibertec.nutrisalud.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -10,6 +11,7 @@ import pe.edu.cibertec.nutrisalud.service.EvaluacionImcService;
 
 @RestController
 @RequestMapping("/api/evaluaciones-imc")
+@Tag(name = "Evaluaciones de IMC")
 public class EvaluacionImcController {
     private final EvaluacionImcService servicio;
 
