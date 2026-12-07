@@ -1,11 +1,14 @@
 package pe.edu.cibertec.nutrisalud.controller;
 
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import pe.edu.cibertec.nutrisalud.dto.SaltoVerticalRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.SaltoVerticalResponseDTO;
+import pe.edu.cibertec.nutrisalud.security.UsuarioAutenticado;
 import pe.edu.cibertec.nutrisalud.service.SaltoVerticalService;
 
 @RestController
@@ -25,7 +28,9 @@ public class SaltoVerticalController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public SaltoVerticalResponseDTO registrar(@Valid @RequestBody SaltoVerticalRequestDTO solicitud) {
-        return servicio.registrar(solicitud);
+    public SaltoVerticalResponseDTO registrar(
+            @Parameter(hidden = true) @AuthenticationPrincipal UsuarioAutenticado usuario,
+            @Valid @RequestBody SaltoVerticalRequestDTO solicitud) {
+        return servicio.registrar(usuario.getIdUsuario(), solicitud);
     }
 }

@@ -9,14 +9,19 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import pe.edu.cibertec.nutrisalud.security.UsuarioAutenticado;
 
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static pe.edu.cibertec.nutrisalud.controller.CsrfPruebas.csrfEnEncabezado;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=${TEST_DB_URL}",
@@ -74,7 +79,7 @@ class EvaluacionImcMySqlTest {
             "120, 2, 30.00, OBESIDAD"
     })
     void calculaClasificaYGuarda(String peso, String talla, String esperado, String clasificacion) throws Exception {
-        mvc.perform(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, peso, talla)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.idImc").isNumber())
@@ -97,7 +102,7 @@ class EvaluacionImcMySqlTest {
             "70, 0", "70, 2.51", "70.123, 1.75", "70, 1.755", "'\"\"', 1.75"
     })
     void rechazaMedidasInvalidas(String peso, String talla) throws Exception {
-        mvc.perform(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, peso, talla)))
                 .andExpect(status().isBadRequest());
         verificarSinEvaluaciones();
@@ -105,20 +110,20 @@ class EvaluacionImcMySqlTest {
 
     @Test
     void rechazaReferenciasInvalidas() throws Exception {
-        mvc.perform(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
                         .content(solicitud(Long.MAX_VALUE, medico, "70", "1.75")))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, Long.MAX_VALUE, "70", "1.75")))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
 
         jdbc.update("UPDATE usuario SET estado = FALSE WHERE id_usuario = ?", medico);
-        mvc.perform(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, "70", "1.75")))
                 .andExpect(status().isNotFound());
 
         jdbc.update("UPDATE usuario SET estado = TRUE, rol = 'ADMIN' WHERE id_usuario = ?", medico);
-        mvc.perform(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, "70", "1.75")))
                 .andExpect(status().isNotFound());
         verificarSinEvaluaciones();
@@ -134,7 +139,7 @@ class EvaluacionImcMySqlTest {
         Long id = jdbc.queryForObject("SELECT id_imc FROM evaluacion_imc WHERE id_trabajador = ?",
                 Long.class, trabajador);
 
-        mvc.perform(get("/api/evaluaciones-imc/{id}", id))
+        ejecutar(get("/api/evaluaciones-imc/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idImc").value(id))
                 .andExpect(jsonPath("$.imc").value(25.0))
@@ -146,7 +151,7 @@ class EvaluacionImcMySqlTest {
 
     @Test
     void devuelve404ParaUnaEvaluacionInexistente() throws Exception {
-        mvc.perform(get("/api/evaluaciones-imc/{id}", Long.MAX_VALUE))
+        ejecutar(get("/api/evaluaciones-imc/{id}", Long.MAX_VALUE))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("No existe una evaluación de IMC con ID " + Long.MAX_VALUE));
     }
@@ -159,7 +164,7 @@ class EvaluacionImcMySqlTest {
                 VALUES (?, ?, '2000-01-01 10:00:00', 100, 2, 25.00, 'SOBREPESO'),
                        (?, ?, '2000-01-01 10:00:00', 120, 2, 30.00, 'OBESIDAD')
                 """, trabajador, medico, trabajador, medico);
-        mvc.perform(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, "73", "1.75")))
                 .andExpect(status().isCreated());
 
@@ -173,11 +178,11 @@ class EvaluacionImcMySqlTest {
         Long otroTrabajador = jdbc.queryForObject("SELECT id_trabajador FROM trabajador WHERE nro_documento = ?",
                 Long.class, otroDocumento);
         try {
-            mvc.perform(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+            ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
                             .content(solicitud(otroTrabajador, medico, "80", "2")))
                     .andExpect(status().isCreated());
 
-            mvc.perform(get("/api/evaluaciones-imc/trabajador/{idTrabajador}", trabajador))
+            ejecutar(get("/api/evaluaciones-imc/trabajador/{idTrabajador}", trabajador))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.length()").value(3))
                     .andExpect(jsonPath("$[0].idTrabajador").value(trabajador))
@@ -194,14 +199,14 @@ class EvaluacionImcMySqlTest {
 
     @Test
     void historialVacioParaUnTrabajadorSinEvaluaciones() throws Exception {
-        mvc.perform(get("/api/evaluaciones-imc/trabajador/{idTrabajador}", trabajador))
+        ejecutar(get("/api/evaluaciones-imc/trabajador/{idTrabajador}", trabajador))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test
     void historialDevuelve404SiElTrabajadorNoExiste() throws Exception {
-        mvc.perform(get("/api/evaluaciones-imc/trabajador/{idTrabajador}", Long.MAX_VALUE))
+        ejecutar(get("/api/evaluaciones-imc/trabajador/{idTrabajador}", Long.MAX_VALUE))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Trabajador no encontrado"));
     }
@@ -215,5 +220,10 @@ class EvaluacionImcMySqlTest {
         return """
                 {"idTrabajador": %d, "idUsuario": %d, "pesoKg": %s, "tallaM": %s}
                 """.formatted(idTrabajador, idUsuario, peso, talla);
+    }
+
+    private ResultActions ejecutar(MockHttpServletRequestBuilder peticion) throws Exception {
+        var usuario = new UsuarioAutenticado(medico, "medico-prueba", CORREO_MEDICO, "prueba", "MEDICO", true);
+        return mvc.perform(peticion.with(user(usuario)).with(csrfEnEncabezado()));
     }
 }

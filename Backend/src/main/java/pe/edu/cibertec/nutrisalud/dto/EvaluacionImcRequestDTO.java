@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 
 public record EvaluacionImcRequestDTO(
         @NotNull @Positive Long idTrabajador,
-        @NotNull @Positive Long idUsuario,
+        @Positive Long idUsuario,
         @NotNull @DecimalMin("30.00") @DecimalMax("300.00")
         @Digits(integer = 3, fraction = 2) BigDecimal pesoKg,
         @NotNull @DecimalMin("1.00") @DecimalMax("2.50")

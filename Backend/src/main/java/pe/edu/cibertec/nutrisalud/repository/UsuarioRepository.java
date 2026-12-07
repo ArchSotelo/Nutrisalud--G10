@@ -7,6 +7,8 @@ import org.springframework.data.repository.Repository;
 import pe.edu.cibertec.nutrisalud.entity.Usuario;
 
 public interface UsuarioRepository extends Repository<Usuario, Long> {
+    Optional<Usuario> findByUsername(String username);
+
     @Lock(LockModeType.PESSIMISTIC_READ)
     Optional<Usuario> findByIdAndRolAndEstadoTrue(Long id, String rol);
 }

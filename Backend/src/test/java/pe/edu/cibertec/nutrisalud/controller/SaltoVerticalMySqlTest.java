@@ -10,14 +10,19 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import pe.edu.cibertec.nutrisalud.security.UsuarioAutenticado;
 
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static pe.edu.cibertec.nutrisalud.controller.CsrfPruebas.csrfEnEncabezado;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=${TEST_DB_URL}",
@@ -69,7 +74,7 @@ class SaltoVerticalMySqlTest {
 
     @Test
     void guardaLasMedidasAsociadasConElTrabajador() throws Exception {
-        mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, "70", "200", "240")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.idSalto").isNumber())
@@ -94,7 +99,7 @@ class SaltoVerticalMySqlTest {
             "70, 200, 200", "30, 200, 201"
     })
     void rechazaMedidasInvalidas(String masa, String pie, String salto) throws Exception {
-        mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, masa, pie, salto)))
                 .andExpect(status().isBadRequest());
         verificarSinSaltos();
@@ -102,13 +107,13 @@ class SaltoVerticalMySqlTest {
 
     @Test
     void rechazaTrabajadorInexistenteOMedicoInactivo() throws Exception {
-        mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
                         .content(solicitud(Long.MAX_VALUE, medico, "70", "200", "240")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Trabajador no encontrado"));
 
         jdbc.update("UPDATE usuario SET estado = FALSE WHERE id_usuario = ?", medico);
-        mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, "70", "200", "240")))
                 .andExpect(status().isNotFound());
         verificarSinSaltos();
@@ -125,7 +130,7 @@ class SaltoVerticalMySqlTest {
         Long id = jdbc.queryForObject(
                 "SELECT id_salto FROM evaluacion_salto_vertical WHERE id_trabajador = ?", Long.class, trabajador);
 
-        mvc.perform(get("/api/evaluaciones-salto-vertical/{id}", id))
+        ejecutar(get("/api/evaluaciones-salto-vertical/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idSalto").value(id))
                 .andExpect(jsonPath("$.idTrabajador").value(trabajador))
@@ -143,7 +148,7 @@ class SaltoVerticalMySqlTest {
 
     @Test
     void recuperaLaPruebaRecienGuardadaConLaMismaFechaYResultados() throws Exception {
-        var registrada = mvc.perform(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+        var registrada = ejecutar(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, "70", "200", "240")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.idSalto").isNumber())
@@ -153,7 +158,7 @@ class SaltoVerticalMySqlTest {
                 .andReturn().getResponse();
 
         var resultado = json.readTree(registrada.getContentAsByteArray());
-        mvc.perform(get("/api/evaluaciones-salto-vertical/{id}", resultado.path("idSalto").asLong()))
+        ejecutar(get("/api/evaluaciones-salto-vertical/{id}", resultado.path("idSalto").asLong()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idTrabajador").value(trabajador))
                 .andExpect(jsonPath("$.trabajador.nombres").value("Ana"))
@@ -167,7 +172,7 @@ class SaltoVerticalMySqlTest {
 
     @Test
     void devuelve404SiNoExisteLaEvaluacion() throws Exception {
-        mvc.perform(get("/api/evaluaciones-salto-vertical/{id}", Long.MAX_VALUE))
+        ejecutar(get("/api/evaluaciones-salto-vertical/{id}", Long.MAX_VALUE))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail")
                         .value("No existe una evaluación de salto vertical con ID " + Long.MAX_VALUE));
@@ -185,5 +190,10 @@ class SaltoVerticalMySqlTest {
                   "masaKg": %s, "alcancePieCm": %s, "alcanceSaltoCm": %s
                 }
                 """.formatted(idTrabajador, idUsuario, masa, pie, salto);
+    }
+
+    private ResultActions ejecutar(MockHttpServletRequestBuilder peticion) throws Exception {
+        var usuario = new UsuarioAutenticado(medico, "medico-prueba", CORREO_MEDICO, "prueba", "MEDICO", true);
+        return mvc.perform(peticion.with(user(usuario)).with(csrfEnEncabezado()));
     }
 }

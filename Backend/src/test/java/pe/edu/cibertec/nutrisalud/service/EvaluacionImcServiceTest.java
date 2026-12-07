@@ -63,7 +63,7 @@ class EvaluacionImcServiceTest {
         when(medico.getId()).thenReturn(ID_MEDICO);
         when(evaluaciones.save(any(EvaluacionImc.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
 
-        var respuesta = servicio.registrar(solicitud(peso, talla));
+        var respuesta = servicio.registrar(ID_MEDICO, solicitud(peso, talla));
 
         assertEquals(new BigDecimal(imc), respuesta.imc());
         assertEquals(clasificacion, respuesta.clasificacion());
@@ -79,7 +79,7 @@ class EvaluacionImcServiceTest {
     void rechazaRegistrarSinTrabajador() {
         when(trabajadores.buscarConBloqueoDeLectura(ID_TRABAJADOR)).thenReturn(Optional.empty());
 
-        assertThrows(TrabajadorNoEncontradoException.class, () -> servicio.registrar(solicitud("73", "1.75")));
+        assertThrows(TrabajadorNoEncontradoException.class, () -> servicio.registrar(ID_MEDICO, solicitud("73", "1.75")));
         verifyNoInteractions(usuarios, evaluaciones);
     }
 
@@ -88,7 +88,7 @@ class EvaluacionImcServiceTest {
         when(trabajadores.buscarConBloqueoDeLectura(ID_TRABAJADOR)).thenReturn(Optional.of(trabajador));
         when(usuarios.findByIdAndRolAndEstadoTrue(ID_MEDICO, "MEDICO")).thenReturn(Optional.empty());
 
-        assertThrows(MedicoNoEncontradoException.class, () -> servicio.registrar(solicitud("73", "1.75")));
+        assertThrows(MedicoNoEncontradoException.class, () -> servicio.registrar(ID_MEDICO, solicitud("73", "1.75")));
         verifyNoInteractions(evaluaciones);
     }
 
@@ -149,7 +149,7 @@ class EvaluacionImcServiceTest {
     }
 
     private EvaluacionImcRequestDTO solicitud(String peso, String talla) {
-        return new EvaluacionImcRequestDTO(ID_TRABAJADOR, ID_MEDICO,
+        return new EvaluacionImcRequestDTO(ID_TRABAJADOR, null,
                 new BigDecimal(peso), new BigDecimal(talla), null);
     }
 

@@ -40,7 +40,7 @@ class SaltoVerticalServiceTest {
         when(usuarios.findByIdAndRolAndEstadoTrue(2L, "MEDICO")).thenReturn(Optional.of(medico));
         when(evaluaciones.save(any(EvaluacionSaltoVertical.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
 
-        var respuesta = servicio().registrar(solicitud("70", "200.00", "240.01"));
+        var respuesta = servicio().registrar(2L, solicitud("70", "200.00", "240.01"));
 
         assertEquals(1L, respuesta.idTrabajador());
         assertEquals(2L, respuesta.idUsuario());
@@ -57,7 +57,7 @@ class SaltoVerticalServiceTest {
     @CsvSource({"70, 200, 200", "70, 200, 199", "70, 199.99, 350", "30, 200, 201"})
     void rechazaCombinacionesInvalidasSinGuardar(String masa, String pie, String salto) {
         assertThrows(SaltoVerticalInvalidoException.class,
-                () -> servicio().registrar(solicitud(masa, pie, salto)));
+                () -> servicio().registrar(2L, solicitud(masa, pie, salto)));
         verifyNoInteractions(trabajadores, usuarios, evaluaciones);
     }
 

@@ -10,6 +10,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import pe.edu.cibertec.nutrisalud.entity.Trabajador;
 import pe.edu.cibertec.nutrisalud.repository.TrabajadorRepository;
 
@@ -21,8 +23,10 @@ import java.util.concurrent.TimeUnit;
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static pe.edu.cibertec.nutrisalud.controller.CsrfPruebas.csrfEnEncabezado;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=${TEST_DB_URL}",
@@ -55,7 +59,7 @@ class TrabajadorMySqlTest {
 
     @Test
     void registraYRecuperaEnOtraTransaccion() throws Exception {
-        mvc.perform(post("/api/trabajadores").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/trabajadores").contentType(APPLICATION_JSON)
                         .content(solicitud(empresaId, "DNI", "\"01234567\"", "ana@example.test")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.idTrabajador").isNumber())
@@ -76,7 +80,7 @@ class TrabajadorMySqlTest {
     @ValueSource(strings = {"1234567", "123456789", "0123456a", "１２３４５６７８"})
     void rechazaDniInvalido(String dni) throws Exception {
         String documento = dni == null ? "null" : "\"" + dni + "\"";
-        mvc.perform(post("/api/trabajadores").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/trabajadores").contentType(APPLICATION_JSON)
                         .content(solicitud(empresaId, "DNI", documento, "ana@example.test")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores[0].campo").value("nroDocumento"));
@@ -85,7 +89,7 @@ class TrabajadorMySqlTest {
 
     @Test
     void rechazaSolicitudSinCamposObligatorios() throws Exception {
-        mvc.perform(post("/api/trabajadores").contentType(APPLICATION_JSON).content("{}"))
+        ejecutar(post("/api/trabajadores").contentType(APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores.length()").value(6));
         assertEquals(0, cantidadRegistrada());
@@ -101,7 +105,7 @@ class TrabajadorMySqlTest {
 
     @Test
     void rechazaCorreoInvalido() throws Exception {
-        mvc.perform(post("/api/trabajadores").contentType(APPLICATION_JSON)
+        ejecutar(post("/api/trabajadores").contentType(APPLICATION_JSON)
                         .content(solicitud(empresaId, "DNI", "\"01234567\"", "correo-invalido")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores[0].campo").value("correo"));
@@ -147,18 +151,18 @@ class TrabajadorMySqlTest {
         Long id = crearTrabajador("01234567");
         jdbc.update("UPDATE trabajador SET correo_verificado = TRUE, envio_autorizado = TRUE "
                 + "WHERE id_trabajador = ?", id);
-        mvc.perform(get("/api/trabajadores")).andExpect(status().isOk())
+        ejecutar(get("/api/trabajadores")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.idTrabajador == %s)].nroDocumento", id)
                         .value(contains("01234567")));
 
         String edicion = solicitud(empresaId, "DNI", "\"01234567\"", "nuevo@example.test");
-        mvc.perform(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON).content(edicion))
+        ejecutar(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON).content(edicion))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idTrabajador").value(id))
                 .andExpect(jsonPath("$.correoVerificado").value(false))
                 .andExpect(jsonPath("$.envioAutorizado").value(false));
 
-        mvc.perform(get("/api/trabajadores/{id}", id))
+        ejecutar(get("/api/trabajadores/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.correo").value("nuevo@example.test"));
     }
@@ -168,13 +172,13 @@ class TrabajadorMySqlTest {
         Long id = crearTrabajador("01234567");
         crearTrabajador("01234568");
 
-        mvc.perform(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
+        ejecutar(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
                         .content(solicitud(empresaId, "DNI", "\"01234568\"", "ana@example.test")))
                 .andExpect(status().isConflict());
-        mvc.perform(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
+        ejecutar(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
                         .content(solicitud(empresaId, "DNI", "\"123\"", "ana@example.test")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
+        ejecutar(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
                         .content(solicitud(Long.MAX_VALUE, "DNI", "\"01234567\"", "ana@example.test")))
                 .andExpect(status().isNotFound());
         assertEquals("01234567", trabajadores.findById(id).orElseThrow().getNroDocumento());
@@ -184,11 +188,11 @@ class TrabajadorMySqlTest {
     void eliminaTrabajadorSinReferenciasYDevuelve404EnOperacionesPosteriores() throws Exception {
         Long id = crearTrabajador("01234567");
 
-        mvc.perform(delete("/api/trabajadores/{id}", id)).andExpect(status().isNoContent());
+        ejecutar(delete("/api/trabajadores/{id}", id)).andExpect(status().isNoContent());
         assertFalse(trabajadores.existsById(id));
-        mvc.perform(delete("/api/trabajadores/{id}", id)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/trabajadores/{id}", id)).andExpect(status().isNotFound());
-        mvc.perform(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
+        ejecutar(delete("/api/trabajadores/{id}", id)).andExpect(status().isNotFound());
+        ejecutar(get("/api/trabajadores/{id}", id)).andExpect(status().isNotFound());
+        ejecutar(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
                         .content(solicitud(empresaId, "DNI", "\"01234567\"", "ana@example.test")))
                 .andExpect(status().isNotFound());
     }
@@ -207,7 +211,7 @@ class TrabajadorMySqlTest {
                     INSERT INTO evaluacion_imc (id_trabajador, id_usuario, peso_kg, talla_m, imc, clasificacion)
                     VALUES (?, ?, 70, 1.75, 22.86, 'NORMAL')
                     """, id, medico);
-            mvc.perform(delete("/api/trabajadores/{id}", id)).andExpect(status().isConflict());
+            ejecutar(delete("/api/trabajadores/{id}", id)).andExpect(status().isConflict());
             assertTrue(trabajadores.existsById(id));
             assertEquals(1, jdbc.queryForObject(
                     "SELECT COUNT(*) FROM evaluacion_imc WHERE id_trabajador = ?", Integer.class, id));
@@ -223,7 +227,7 @@ class TrabajadorMySqlTest {
         crearTrabajador("01234568");
         assertEquals(201, registrar(solicitud(empresaId, "CE", "\"01234567\"", "ana@example.test")));
 
-        mvc.perform(get("/api/trabajadores/buscar").param("nroDocumento", "01234567"))
+        ejecutar(get("/api/trabajadores/buscar").param("nroDocumento", "01234567"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.trabajadores.length()").value(2))
                 .andExpect(jsonPath("$.trabajadores[0].idTrabajador").value(id))
@@ -236,7 +240,7 @@ class TrabajadorMySqlTest {
     void devuelveMensajeSiLaBusquedaNoTieneCoincidencias() throws Exception {
         crearTrabajador("01234567");
 
-        mvc.perform(get("/api/trabajadores/buscar").param("nroDocumento", "0123456"))
+        ejecutar(get("/api/trabajadores/buscar").param("nroDocumento", "0123456"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.trabajadores.length()").value(0))
                 .andExpect(jsonPath("$.mensaje").value("No se encontraron trabajadores con ese documento"));
@@ -244,8 +248,8 @@ class TrabajadorMySqlTest {
 
     @Test
     void rechazaBusquedaSinDocumentoValido() throws Exception {
-        mvc.perform(get("/api/trabajadores/buscar")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/trabajadores/buscar").param("nroDocumento", "  "))
+        ejecutar(get("/api/trabajadores/buscar")).andExpect(status().isBadRequest());
+        ejecutar(get("/api/trabajadores/buscar").param("nroDocumento", "  "))
                 .andExpect(status().isBadRequest());
     }
 
@@ -256,7 +260,7 @@ class TrabajadorMySqlTest {
     }
 
     private int registrar(String cuerpo) throws Exception {
-        return mvc.perform(post("/api/trabajadores").contentType(APPLICATION_JSON).content(cuerpo))
+        return ejecutar(post("/api/trabajadores").contentType(APPLICATION_JSON).content(cuerpo))
                 .andReturn().getResponse().getStatus();
     }
 
@@ -275,5 +279,9 @@ class TrabajadorMySqlTest {
                   "correo": "%s"
                 }
                 """.formatted(idEmpresa, tipo, documento, correo);
+    }
+
+    private ResultActions ejecutar(MockHttpServletRequestBuilder peticion) throws Exception {
+        return mvc.perform(peticion.with(user("admin").roles("ADMIN")).with(csrfEnEncabezado()));
     }
 }

@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.edu.cibertec.nutrisalud.dto.SaltoVerticalRequestDTO;
@@ -49,7 +50,11 @@ public class SaltoVerticalService {
     }
 
     @Transactional
-    public SaltoVerticalResponseDTO registrar(SaltoVerticalRequestDTO solicitud) {
+    public SaltoVerticalResponseDTO registrar(Long idMedico, SaltoVerticalRequestDTO solicitud) {
+        if (solicitud.idUsuario() != null && !idMedico.equals(solicitud.idUsuario())) {
+            throw new AccessDeniedException("El médico de la evaluación debe ser el usuario autenticado");
+        }
+
         BigDecimal altura = solicitud.alcanceSaltoCm().subtract(solicitud.alcancePieCm());
         if (altura.signum() <= 0 || altura.compareTo(ALTURA_MAXIMA_CM) > 0) {
             throw new SaltoVerticalInvalidoException(
@@ -66,8 +71,8 @@ public class SaltoVerticalService {
 
         Trabajador trabajador = trabajadores.buscarConBloqueoDeLectura(solicitud.idTrabajador())
                 .orElseThrow(() -> new TrabajadorNoEncontradoException(solicitud.idTrabajador()));
-        Usuario medico = usuarios.findByIdAndRolAndEstadoTrue(solicitud.idUsuario(), "MEDICO")
-                .orElseThrow(() -> new MedicoNoEncontradoException(solicitud.idUsuario()));
+        Usuario medico = usuarios.findByIdAndRolAndEstadoTrue(idMedico, "MEDICO")
+                .orElseThrow(() -> new MedicoNoEncontradoException(idMedico));
 
         LocalDateTime fechaUtc = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
         EvaluacionSaltoVertical evaluacion = new EvaluacionSaltoVertical(trabajador, medico, fechaUtc,

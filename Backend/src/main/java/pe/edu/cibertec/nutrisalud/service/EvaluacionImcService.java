@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.edu.cibertec.nutrisalud.dto.EvaluacionImcRequestDTO;
@@ -57,11 +58,15 @@ public class EvaluacionImcService {
     }
 
     @Transactional
-    public EvaluacionImcResponseDTO registrar(EvaluacionImcRequestDTO solicitud) {
+    public EvaluacionImcResponseDTO registrar(Long idMedico, EvaluacionImcRequestDTO solicitud) {
+        if (solicitud.idUsuario() != null && !idMedico.equals(solicitud.idUsuario())) {
+            throw new AccessDeniedException("El médico de la evaluación debe ser el usuario autenticado");
+        }
+
         Trabajador trabajador = trabajadores.buscarConBloqueoDeLectura(solicitud.idTrabajador())
                 .orElseThrow(() -> new TrabajadorNoEncontradoException(solicitud.idTrabajador()));
-        Usuario medico = usuarios.findByIdAndRolAndEstadoTrue(solicitud.idUsuario(), "MEDICO")
-                .orElseThrow(() -> new MedicoNoEncontradoException(solicitud.idUsuario()));
+        Usuario medico = usuarios.findByIdAndRolAndEstadoTrue(idMedico, "MEDICO")
+                .orElseThrow(() -> new MedicoNoEncontradoException(idMedico));
 
         BigDecimal imc = solicitud.pesoKg().divide(solicitud.tallaM().pow(2), 2, RoundingMode.HALF_UP);
         LocalDateTime fechaUtc = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
