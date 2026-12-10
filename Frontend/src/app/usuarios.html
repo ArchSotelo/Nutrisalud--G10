@@ -1,0 +1,98 @@
+<header class="page-heading section-head">
+  <div>
+    <h1>Gestión de usuarios</h1>
+    <p>Consulta las cuentas y administra su acceso.</p>
+  </div>
+  <a class="primary enlace-boton" routerLink="/usuarios/nuevo">Crear usuario</a>
+</header>
+
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (aviso()) { <p class="notice success" role="status">{{ aviso() }}</p> }
+
+<section class="panel" aria-labelledby="titulo-lista">
+  <h2 id="titulo-lista">Cuentas registradas</h2>
+
+  <div class="inline-form" role="group" aria-label="Filtros de usuarios">
+    <label>Buscar
+      <input type="search" [ngModel]="termino()" (ngModelChange)="termino.set($event); pagina.set(1)"
+             placeholder="Usuario, nombre o correo">
+    </label>
+    <label>Rol
+      <select [ngModel]="rol()" (ngModelChange)="rol.set($event); pagina.set(1)">
+        <option value="">Todos los roles</option>
+        <option value="ADMIN">Administrador</option>
+        <option value="MEDICO">Médico ocupacional</option>
+      </select>
+    </label>
+    <label>Estado
+      <select [ngModel]="estado()" (ngModelChange)="estado.set($event); pagina.set(1)">
+        <option value="">Todos los estados</option>
+        <option value="activa">Activa</option>
+        <option value="inactiva">Inactiva</option>
+      </select>
+    </label>
+    <button type="button" class="secondary" (click)="limpiarFiltros()">Limpiar filtros</button>
+  </div>
+
+  @if (ocupado()) { <p class="muted" role="status">Procesando…</p> }
+  @if (filas().length) {
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Usuario</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (cuenta of filas(); track cuenta.idUsuario) {
+            <tr>
+              <td>{{ cuenta.username || 'Sin usuario asignado' }}</td>
+              <td>{{ cuenta.nombres }} {{ cuenta.apellidos }}</td>
+              <td>{{ cuenta.correo }}</td>
+              <td>{{ cuenta.rol }}</td>
+              <td>{{ cuenta.estado ? 'Activa' : 'Inactiva' }}</td>
+              <td class="row-actions">
+                @if (cuenta.idUsuario === miId()) {
+                  <span class="muted">Tu cuenta</span>
+                } @else {
+                  <a class="text-button" [routerLink]="['/usuarios', cuenta.idUsuario, 'editar']"
+                     [attr.aria-label]="'Editar ' + (cuenta.username || cuenta.correo)">Editar</a>
+                  <button type="button" class="text-button destructive" [disabled]="ocupado()"
+                          [attr.aria-label]="'Eliminar ' + (cuenta.username || cuenta.correo)"
+                          (click)="confirmarEliminacion(cuenta, confirmacion)">Eliminar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="paginacion" aria-label="Paginación de usuarios">
+      <p class="muted" aria-live="polite">{{ inicio() + 1 }}–{{ inicio() + filas().length }} de {{ cuentasFiltradas().length }}</p>
+      <label>Filas por página
+        <select [ngModel]="porPagina()" (ngModelChange)="porPagina.set($event); pagina.set(1)">
+          <option [ngValue]="5">5</option>
+          <option [ngValue]="10">10</option>
+          <option [ngValue]="20">20</option>
+          <option [ngValue]="50">50</option>
+        </select>
+      </label>
+      <div class="controles-pagina">
+        <button type="button" class="secondary" [disabled]="pagina() === 1" (click)="pagina.set(pagina() - 1)">Anterior</button>
+        <span>Página {{ pagina() }} de {{ ultimaPagina() }}</span>
+        <button type="button" class="secondary" [disabled]="pagina() === ultimaPagina()" (click)="pagina.set(pagina() + 1)">Siguiente</button>
+      </div>
+    </div>
+  } @else if (!ocupado() && !error()) {
+    <p class="muted" role="status">{{ cuentas().length ? 'No se encontraron usuarios con esos filtros.' : 'No hay cuentas registradas.' }}</p>
+  }
+</section>
+
+<dialog #confirmacion aria-labelledby="confirmar-eliminacion" (close)="seleccionado.set(null)"
+        (cancel)="ocupado() && $event.preventDefault()">
+  <h2 id="confirmar-eliminacion">Eliminar cuenta</h2>
+  @if (seleccionado(); as cuenta) {
+    <p>¿Eliminar la cuenta de <strong>{{ cuenta.username || cuenta.correo }}</strong>? Esta acción es permanente.</p>
+  }
+  <div class="actions">
+    <button type="button" class="secondary" autofocus [disabled]="ocupado()" (click)="confirmacion.close()">Cancelar</button>
+    <button type="button" class="danger" [disabled]="ocupado()" (click)="eliminar(confirmacion)">Confirmar eliminación</button>
+  </div>
+</dialog>

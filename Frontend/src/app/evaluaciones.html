@@ -1,0 +1,95 @@
+<header class="page-heading">
+  <h1>{{ esImc ? 'Evaluación del IMC' : 'Evaluación de salto vertical' }}</h1>
+  <p>{{ esImc ? 'Registro de peso, talla y clasificación nutricional.' : 'Altura alcanzada y potencia pico estimada.' }}</p>
+</header>
+
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (confirmacion()) { <p class="notice success" role="status">{{ confirmacion() }}</p> }
+
+<div class="split">
+  <section class="panel">
+    <h2>{{ esImc ? 'Datos de evaluación' : 'Datos de la prueba' }}</h2>
+    <form #evaluacion="ngForm" (ngSubmit)="calcular(evaluacion)">
+      <fieldset [disabled]="ocupado()" class="stack">
+        <label>Trabajador
+          <select name="idTrabajador" [(ngModel)]="idTrabajador" (ngModelChange)="invalidar()" required>
+            <option [ngValue]="null">Selecciona un trabajador</option>
+            @for (persona of trabajadores(); track persona.idTrabajador) {
+              <option [ngValue]="persona.idTrabajador">{{ persona.nombres }} {{ persona.apellidos }} · {{ persona.nroDocumento }}</option>
+            }
+          </select>
+        </label>
+        <label>{{ esImc ? 'Peso (kg)' : 'Masa (kg)' }}
+          <input name="masa" [(ngModel)]="masa" (ngModelChange)="invalidar()" required type="number" min="30" max="300" step="0.01">
+        </label>
+        @if (esImc) {
+          <label>Talla (m)
+            <input name="talla" [(ngModel)]="talla" (ngModelChange)="invalidar()" required type="number" min="1" max="2.5" step="0.01">
+          </label>
+        } @else {
+          <label>Alcance de pie (cm)
+            <input name="alcancePie" [(ngModel)]="alcancePie" (ngModelChange)="invalidar()" required type="number" min="0.01" max="350" step="0.01">
+          </label>
+          <label>Alcance en salto (cm)
+            <input name="alcanceSalto" [(ngModel)]="alcanceSalto" (ngModelChange)="invalidar()" required type="number" min="0.01" max="350" step="0.01">
+          </label>
+        }
+        <label>Observaciones <textarea name="observaciones" [(ngModel)]="observaciones" rows="2" maxlength="1000"></textarea></label>
+        <button type="submit" class="primary" [disabled]="!evaluacion.valid || ocupado()">{{ esImc ? 'Calcular IMC' : 'Calcular salto' }}</button>
+      </fieldset>
+    </form>
+  </section>
+
+  <section class="panel" aria-labelledby="resultado">
+    <h2 id="resultado">Resultado</h2>
+    @if (vistaPrevia(); as previa) {
+      <div class="indicator" aria-live="polite">
+        <span class="muted">Vista previa</span>
+        <strong class="result-value">{{ previa.valor | number:'1.2-2' }} {{ esImc ? 'kg/m²' : 'cm' }}</strong>
+        <strong>{{ previa.detalle }}</strong>
+      </div>
+      <button class="primary" type="button" [disabled]="ocupado() || !evaluacion.valid" (click)="guardar(evaluacion)">Guardar evaluación</button>
+    } @else if (imc(); as resultado) {
+      <div class="indicator" aria-live="polite">
+        <strong class="result-value">{{ resultado.imc | number:'1.2-2' }} kg/m²</strong>
+        <strong>Clasificación: {{ clasificaciones[resultado.clasificacion] }}</strong>
+        <p>{{ resultado.trabajador.nombres }} {{ resultado.trabajador.apellidos }}</p>
+        <p>{{ resultado.fechaEvaluacion | date:'dd/MM/yyyy HH:mm':'-0500' }} · Evaluación {{ resultado.idImc }}</p>
+      </div>
+      <dl class="details-grid">
+        <div><dt>Peso</dt><dd>{{ resultado.pesoKg }} kg</dd></div>
+        <div><dt>Talla</dt><dd>{{ resultado.tallaM }} m</dd></div>
+      </dl>
+      @if (resultado.observaciones) { <p>{{ resultado.observaciones }}</p> }
+      <a class="text-button" [routerLink]="['/historial']" [queryParams]="{ trabajador: resultado.idTrabajador }">Ver historial del trabajador</a>
+    } @else if (salto(); as resultado) {
+      <div class="indicator" aria-live="polite">
+        <strong class="result-value">{{ resultado.alturaSaltoCm | number:'1.2-2' }} {{ resultado.unidadAlturaSalto }}</strong>
+        <strong>Potencia pico estimada: {{ resultado.indicadorRendimiento | number:'1.2-2' }} {{ resultado.unidadIndicadorRendimiento }}</strong>
+        <p>{{ resultado.trabajador.nombres }} {{ resultado.trabajador.apellidos }}</p>
+        <p>{{ resultado.fechaEvaluacion | date:'dd/MM/yyyy HH:mm':'-0500' }} · Evaluación {{ resultado.idSalto }}</p>
+      </div>
+      <dl class="details-grid">
+        <div><dt>Masa</dt><dd>{{ resultado.masaKg }} kg</dd></div>
+        <div><dt>Alcance de pie</dt><dd>{{ resultado.alcancePieCm }} cm</dd></div>
+        <div><dt>Alcance en salto</dt><dd>{{ resultado.alcanceSaltoCm }} cm</dd></div>
+      </dl>
+      @if (resultado.observaciones) { <p>{{ resultado.observaciones }}</p> }
+      <a class="text-button" [routerLink]="['/historial']" [queryParams]="{ trabajador: resultado.idTrabajador, tipo: 'salto' }">Ver historial del trabajador</a>
+    } @else {
+      <div class="indicator"><p>{{ esImc ? 'IMC = peso / talla²' : 'Altura = alcance en salto − alcance de pie' }}</p>
+        <p class="muted">Completa las medidas para calcular o consulta una evaluación guardada.</p>
+      </div>
+    }
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Consultar evaluación guardada</h2>
+  <form #consulta="ngForm" class="inline-form" (ngSubmit)="consultar()">
+    <label>ID de evaluación
+      <input name="idConsulta" [(ngModel)]="idConsulta" type="number" min="1" step="1" required>
+    </label>
+    <button class="secondary" type="submit" [disabled]="ocupado() || !consulta.valid">Consultar</button>
+  </form>
+</section>

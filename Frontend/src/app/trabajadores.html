@@ -1,0 +1,141 @@
+<header class="page-heading">
+  <h1>{{ admin() ? 'Gestión de trabajadores' : 'Trabajadores' }}</h1>
+  <p>Registro centralizado y búsqueda por documento o apellido.</p>
+</header>
+
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (aviso()) { <p class="notice success" role="status">{{ aviso() }}</p> }
+
+@if (admin()) {
+  <section class="panel" id="formulario-trabajador">
+    <h2>{{ editando === null ? 'Nuevo trabajador' : 'Editar trabajador' }}</h2>
+    <form #form="ngForm" (ngSubmit)="guardar(form)">
+      <div class="form-grid">
+        <label>Tipo de documento
+          <select name="tipoDocumento" [(ngModel)]="datos.tipoDocumento">
+            <option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PASAPORTE">Pasaporte</option>
+          </select>
+        </label>
+        <label>Número de documento
+          <input name="nroDocumento" [(ngModel)]="datos.nroDocumento" required maxlength="20"
+                 [pattern]="datos.tipoDocumento === 'DNI' ? '[0-9]{8}' : '[ -~]{1,20}'" placeholder="Número completo">
+        </label>
+        <label>Empresa
+          <select name="idEmpresa" [(ngModel)]="datos.idEmpresa" required
+                  [disabled]="cargandoEmpresas() || !empresas().length">
+            <option [ngValue]="null">{{ cargandoEmpresas() ? 'Cargando empresas…' : 'Selecciona una empresa' }}</option>
+            @for (empresa of empresas(); track empresa.idEmpresa) {
+              <option [ngValue]="empresa.idEmpresa">{{ empresa.razonSocial }} · RUC {{ empresa.ruc }}</option>
+            }
+          </select>
+        </label>
+        <label>Nombres
+          <input name="nombres" [(ngModel)]="datos.nombres" required maxlength="100">
+        </label>
+        <label>Apellidos
+          <input name="apellidos" [(ngModel)]="datos.apellidos" required maxlength="100">
+        </label>
+        <label>Correo electrónico
+          <input name="correo" [(ngModel)]="datos.correo" type="email" maxlength="254" required email>
+        </label>
+      </div>
+      @if (errorEmpresas()) {
+        <div class="notice error" role="alert">
+          <p>No se pudo cargar el catálogo de empresas. {{ errorEmpresas() }}</p>
+          <button class="text-button" type="button" (click)="cargarEmpresas()">Reintentar</button>
+        </div>
+      } @else if (!cargandoEmpresas() && !empresas().length) {
+        <p class="notice" role="status">Registra una empresa para poder asociar trabajadores.</p>
+      }
+      <details class="optional-fields" [open]="editando !== null">
+        <summary>Datos opcionales</summary>
+        <div class="form-grid">
+          <label>Fecha de nacimiento <input name="fechaNacimiento" [(ngModel)]="datos.fechaNacimiento" type="date"></label>
+          <label>Sexo <input name="sexo" [(ngModel)]="datos.sexo" maxlength="30"></label>
+          <label>Cargo <input name="cargo" [(ngModel)]="datos.cargo" maxlength="100"></label>
+        </div>
+      </details>
+      <div class="actions">
+        <button class="primary" type="submit"
+                [disabled]="!form.valid || ocupado() || cargandoEmpresas() || datos.idEmpresa === null || !empresasPorId().has(datos.idEmpresa)">
+          {{ editando === null ? 'Registrar' : 'Guardar cambios' }}
+        </button>
+        @if (editando !== null) { <button class="secondary" type="button" (click)="cancelar()" [disabled]="ocupado()">Cancelar</button> }
+      </div>
+    </form>
+  </section>
+}
+
+<section class="panel">
+  <h2>Directorio de trabajadores</h2>
+  <form #busqueda="ngForm" class="inline-form" (ngSubmit)="buscar()">
+    <label>Buscar por
+      <select name="criterio" [(ngModel)]="criterio" [disabled]="ocupado()">
+        <option value="nroDocumento">Documento</option>
+        <option value="apellido">Apellido</option>
+      </select>
+    </label>
+    <label>{{ criterio === 'nroDocumento' ? 'Número de documento' : 'Apellido' }}
+      <input name="termino" [(ngModel)]="termino" required
+             [maxlength]="criterio === 'nroDocumento' ? 20 : 100"
+             [pattern]="criterio === 'nroDocumento' ? '[ -~]+' : '.*'"
+             [placeholder]="criterio === 'nroDocumento' ? 'Número exacto' : 'Apellido completo o parcial'">
+    </label>
+    <button class="primary" type="submit" [disabled]="ocupado() || !busqueda.valid || !termino.trim()">Buscar</button>
+    <button class="secondary" type="button" (click)="cargar()" [disabled]="ocupado()">Ver todos</button>
+  </form>
+  @if (ocupado()) { <p class="muted" role="status">Cargando…</p> }
+  @if (filas().length) {
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Documento</th><th>Nombre</th><th>Empresa</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <tbody>
+          @for (fila of filas(); track fila.idTrabajador) {
+            <tr>
+              <td>{{ fila.tipoDocumento }} {{ fila.nroDocumento }}</td>
+              <td>{{ fila.nombres }} {{ fila.apellidos }}</td>
+              <td>{{ empresasPorId().get(fila.idEmpresa) ?? ('ID ' + fila.idEmpresa) }}</td>
+              <td>{{ fila.estado ? 'Activo' : 'Inactivo' }}</td>
+              <td class="row-actions">
+                <button type="button" class="text-button" [disabled]="ocupado()" (click)="ver(fila.idTrabajador)">Ver</button>
+                @if (admin()) {
+                  <button type="button" class="text-button" [disabled]="ocupado()" (click)="editar(fila.idTrabajador)">Editar</button>
+                  <button type="button" class="text-button destructive" [disabled]="ocupado()" (click)="confirmar.set(fila)">Eliminar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!ocupado() && !error()) {
+    <p class="muted" role="status">{{ sinResultados() || 'No hay trabajadores registrados.' }}</p>
+  }
+
+  @if (confirmar(); as fila) {
+    <div class="notice" role="alert">
+      <p>¿Eliminar a {{ fila.nombres }} {{ fila.apellidos }}?</p>
+      <div class="actions">
+        <button type="button" class="danger" [disabled]="ocupado()" (click)="eliminar()">Confirmar eliminación</button>
+        <button type="button" class="secondary" [disabled]="ocupado()" (click)="confirmar.set(null)">Cancelar</button>
+      </div>
+    </div>
+  }
+</section>
+
+@if (detalle(); as fila) {
+  <section class="panel" aria-labelledby="detalle-trabajador">
+    <div class="section-head">
+      <h2 id="detalle-trabajador">{{ fila.nombres }} {{ fila.apellidos }}</h2>
+      <button type="button" class="secondary" (click)="detalle.set(null)">Cerrar detalle</button>
+    </div>
+    <dl class="details-grid">
+      <div><dt>Documento</dt><dd>{{ fila.tipoDocumento }} {{ fila.nroDocumento }}</dd></div>
+      <div><dt>Empresa</dt><dd>{{ empresasPorId().get(fila.idEmpresa) ?? ('ID ' + fila.idEmpresa) }}</dd></div>
+      <div><dt>Correo</dt><dd>{{ fila.correo }}</dd></div>
+      <div><dt>Fecha de nacimiento</dt><dd>{{ fila.fechaNacimiento || 'Sin registro' }}</dd></div>
+      <div><dt>Sexo</dt><dd>{{ fila.sexo || 'Sin registro' }}</dd></div>
+      <div><dt>Cargo</dt><dd>{{ fila.cargo || 'Sin registro' }}</dd></div>
+    </dl>
+  </section>
+}

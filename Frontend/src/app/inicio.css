@@ -1,0 +1,205 @@
+:host {
+  display: block;
+}
+
+.acceso {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 46.5fr) minmax(0, 53.5fr);
+  background: #eff7f3;
+}
+
+.presentacion {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(28px, 4.5vh, 58px) clamp(26px, 3.2vw, 66px);
+  background: #0d3c34;
+  color: #f6fffb;
+}
+
+.presentacion .brand {
+  margin-inline: 8px;
+  gap: 14px;
+}
+
+.presentacion .brand strong {
+  color: inherit;
+  font-size: clamp(1.6rem, 2.55vw, 2.5rem);
+  letter-spacing: -.025em;
+}
+
+.presentacion .brand small {
+  color: inherit;
+  font-size: clamp(.85rem, 1.3vw, 1.18rem);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.presentacion .brand-mark {
+  width: 50px;
+  height: 50px;
+  flex: 0 0 50px;
+  border-radius: 13px;
+  background: #137c69;
+}
+
+.presentacion .brand-mark::before { width: 11px; height: 30px; }
+.presentacion .brand-mark::after { width: 30px; height: 11px; }
+
+.presentacion-contenido {
+  margin-top: clamp(26px, 7vh, 88px);
+}
+
+.presentacion-contenido img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 49dvh;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: center 45%;
+  border-radius: 18px;
+}
+
+.presentacion-contenido p {
+  margin: 9px 8px 0;
+  color: #e6f4ee;
+  font-size: clamp(1rem, 1.55vw, 1.4rem);
+}
+
+.presentacion-contenido .presentacion-titulo {
+  color: inherit;
+  font-size: clamp(1.37rem, 2.65vw, 2.45rem);
+  font-weight: 700;
+  line-height: 1.17;
+  letter-spacing: -.035em;
+  margin-top: clamp(22px, 4vh, 44px);
+  text-wrap: balance;
+}
+
+.acceso-formulario {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(32px, 6vh, 78px) clamp(28px, 7vw, 140px);
+}
+
+.formulario-contenido {
+  width: min(100%, 570px);
+}
+
+.formulario-contenido header {
+  color: #103b34;
+  text-align: center;
+  margin-bottom: clamp(24px, 5vh, 50px);
+}
+
+.formulario-contenido h1 {
+  font-size: clamp(2rem, 4vw, 3.65rem);
+  font-weight: 750;
+  letter-spacing: -.04em;
+}
+
+.formulario-contenido header p {
+  color: #49635e;
+  font-size: clamp(1rem, 1.65vw, 1.4rem);
+  margin-top: 10px;
+}
+
+.formulario-contenido form {
+  display: grid;
+  gap: clamp(15px, 3vh, 28px);
+}
+
+.campo {
+  display: grid;
+  gap: 8px;
+}
+
+.campo label {
+  color: #103b34;
+  font-size: clamp(.95rem, 1.35vw, 1.18rem);
+  font-weight: 700;
+}
+
+.campo input {
+  min-height: clamp(48px, 6.8vh, 67px);
+  padding-inline: 16px;
+  background: rgb(255 255 255 / 35%);
+  border-color: #97b5ab;
+  border-radius: 10px;
+}
+
+.campo-contrasena { position: relative; }
+.campo-contrasena input { padding-inline-end: 56px; }
+
+.visibilidad {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 50% 6px auto auto;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  background: transparent;
+  color: #405c55;
+}
+
+.visibilidad:hover { background: var(--mint); }
+
+.ojo {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-radius: 75% 12%;
+  transform: rotate(45deg);
+}
+
+.ojo::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.ojo-oculto::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: -4px;
+  width: 2px;
+  height: 22px;
+  background: currentColor;
+  box-shadow: 2px 0 #eff7f3;
+}
+
+.formulario-contenido .notice { margin-bottom: 0; }
+
+.entrar {
+  min-height: clamp(48px, 7vh, 70px);
+  font-size: clamp(1rem, 1.55vw, 1.35rem);
+  border-radius: 11px;
+}
+
+.ayuda {
+  margin-top: clamp(18px, 3.6vh, 36px);
+  color: #49635e;
+  font-size: clamp(.9rem, 1.35vw, 1.12rem);
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (max-width: 760px) {
+  .acceso { display: flex; flex-direction: column; }
+  .presentacion { padding: 20px; }
+  .presentacion .brand { margin: 0; }
+  .presentacion .brand-mark { width: 38px; height: 38px; flex-basis: 38px; }
+  .presentacion .brand-mark::before { width: 8px; height: 24px; }
+  .presentacion .brand-mark::after { width: 24px; height: 8px; }
+  .presentacion-contenido { display: none; }
+  .acceso-formulario { align-items: start; padding: clamp(28px, 7vh, 58px) 20px 38px; }
+}

@@ -1,0 +1,53 @@
+<div class="acceso">
+  <section class="presentacion" aria-label="NutriSalud">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span><strong>NutriSalud</strong><small>Salud ocupacional</small></span>
+    </div>
+
+    <div class="presentacion-contenido">
+      <img src="evaluacion-ocupacional.webp" width="1448" height="1086"
+           alt="Una profesional de salud toma la presión arterial de un trabajador.">
+      <p class="presentacion-titulo">Evaluaciones de salud ocupacional</p>
+      <p>Registro y seguimiento de trabajadores.</p>
+    </div>
+  </section>
+
+  <section class="acceso-formulario" aria-labelledby="titulo-login">
+    <div class="formulario-contenido">
+      <header>
+        <h1 id="titulo-login">Iniciar sesión</h1>
+        <p>Acceso para personal autorizado.</p>
+      </header>
+
+      <form #form="ngForm" (ngSubmit)="entrar(form)" [attr.aria-busy]="ocupado()">
+        <div class="campo">
+          <label for="usuario-login">Usuario</label>
+          <input id="usuario-login" name="username" [(ngModel)]="username" autocomplete="username"
+                 autocapitalize="none" [spellcheck]="false" required maxlength="80"
+                 placeholder="Nombre de usuario" [readOnly]="ocupado()">
+        </div>
+        <div class="campo">
+          <label for="contrasena-login">Contraseña</label>
+          <div class="campo-contrasena">
+            <input id="contrasena-login" name="contrasena" [(ngModel)]="contrasena"
+                   [type]="mostrarContrasena() ? 'text' : 'password'" autocomplete="current-password"
+                   required placeholder="Ingresa tu contraseña" [readOnly]="ocupado()">
+            <button type="button" class="visibilidad"
+                    [attr.aria-label]="mostrarContrasena() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                    aria-controls="contrasena-login" (click)="mostrarContrasena.set(!mostrarContrasena())">
+              <span class="ojo" [class.ojo-oculto]="!mostrarContrasena()" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
+
+        @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+        <button class="primary entrar" type="submit" [disabled]="ocupado()">
+          {{ ocupado() ? 'Ingresando…' : 'Iniciar sesión' }}
+        </button>
+      </form>
+
+      <p class="ayuda">Si tienes problemas de acceso, contacta al administrador.</p>
+    </div>
+  </section>
+</div>

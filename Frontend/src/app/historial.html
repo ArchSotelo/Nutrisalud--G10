@@ -1,0 +1,166 @@
+<header class="page-heading">
+  <h1>Dashboard médico</h1>
+  <p>Consulta las evaluaciones de IMC y salto vertical por empresa o trabajador.</p>
+</header>
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+
+<section class="panel">
+  <form class="form-grid" (ngSubmit)="aplicar()">
+    <label>Empresa
+      <select name="empresa" [ngModel]="idEmpresa()" (ngModelChange)="cambiarEmpresa($event)" [disabled]="ocupado()">
+        <option [ngValue]="null">Todas</option>
+        @for (empresa of empresas(); track empresa.idEmpresa) {
+          <option [ngValue]="empresa.idEmpresa">{{ empresa.razonSocial }} · RUC {{ empresa.ruc }}</option>
+        }
+      </select>
+    </label>
+    <label>Trabajador
+      <select name="trabajador" [(ngModel)]="idTrabajador" [disabled]="ocupado()" [required]="idEmpresa() === null">
+        <option [ngValue]="null">{{ idEmpresa() === null ? 'Selecciona un trabajador' : 'Todos los trabajadores' }}</option>
+        @for (persona of trabajadoresPorEmpresa(); track persona.idTrabajador) {
+          <option [ngValue]="persona.idTrabajador">{{ persona.nombres }} {{ persona.apellidos }}</option>
+        }
+      </select>
+    </label>
+    <label>Tipo de evaluación
+      <select name="tipo" [(ngModel)]="tipo" [disabled]="ocupado()">
+        <option value="imc">IMC</option>
+        <option value="salto">Salto vertical</option>
+      </select>
+    </label>
+    <label>Desde <input name="desde" type="date" [(ngModel)]="desde" [disabled]="ocupado()" [required]="idTrabajador === null && idEmpresa() !== null"></label>
+    <label>Hasta <input name="hasta" type="date" [(ngModel)]="hasta" [disabled]="ocupado()" [required]="idTrabajador === null && idEmpresa() !== null"></label>
+    <button class="primary aligned-button" type="submit"
+            [disabled]="ocupado() || (idTrabajador === null && (idEmpresa() === null || !desde || !hasta))">Aplicar filtros</button>
+  </form>
+  @if (idTrabajador === null) {
+    <p class="muted" style="margin-top: 12px">Para consultar toda una empresa, selecciona ambas fechas.</p>
+  }
+</section>
+
+@if (ocupado()) { <p class="muted" role="status">Consultando evaluaciones…</p> }
+
+@if (grupo(); as resultado) {
+  <div class="metric-grid">
+    <div class="panel metric"><span>Evaluaciones</span><strong>{{ resultado.totalEvaluaciones }}</strong></div>
+    <div class="panel metric"><span>Trabajadores evaluados</span><strong>{{ resultado.totalTrabajadores }}</strong></div>
+    <div class="panel metric">
+      <span>{{ tipoAplicado() === 'imc' ? 'IMC promedio del último registro por trabajador' : 'Altura promedio del último salto por trabajador' }}</span>
+      <strong>
+        @if (resultado.promedioUltimoResultado !== null) {
+          {{ resultado.promedioUltimoResultado | number:'1.2-2' }} {{ tipoAplicado() === 'imc' ? 'kg/m²' : 'cm' }}
+        } @else { — }
+      </strong>
+    </div>
+  </div>
+} @else {
+  <div class="metric-grid">
+    <div class="panel metric"><span>Evaluaciones</span><strong>{{ idAplicado() === null ? '—' : historial().length }}</strong></div>
+    <div class="panel metric"><span>Trabajador</span><strong class="metric-name">@if (persona(); as trabajador) { {{ trabajador.nombres }} {{ trabajador.apellidos }} } @else { — }</strong></div>
+    <div class="panel metric">
+      <span>{{ tipoAplicado() === 'imc' ? 'Último IMC' : 'Altura del último salto' }}</span>
+      <strong>@if (ultimo(); as resultado) { {{ resultado.valor | number:'1.2-2' }} {{ resultado.unidad }} } @else { — }</strong>
+    </div>
+  </div>
+}
+
+<div class="split">
+  <section class="panel">
+    <h2>{{ grupo() ? 'Último resultado por trabajador' : 'Resultados recientes' }}</h2>
+    @if (resultadosRecientes().length) {
+      <div class="bars" [attr.aria-label]="tipoAplicado() === 'imc' ? 'Últimos resultados de IMC' : 'Altura de los últimos saltos'">
+        @for (fila of resultadosRecientes(); track fila.id) {
+          <div class="bar-column">
+            <div class="bar-track">
+              <div class="bar" [style.height.%]="100 * fila.valor / escala()">{{ fila.valor | number:'1.2-2' }}</div>
+            </div>
+            <span>
+              @if (grupo()) { {{ fila.registro.trabajador.nombres }} {{ fila.registro.trabajador.apellidos }} }
+              @else { {{ fila.registro.fechaEvaluacion | date:'dd/MM':'-0500' }} }
+            </span>
+          </div>
+        }
+      </div>
+      @if ((grupo()?.totalTrabajadores ?? 0) > resultadosRecientes().length) {
+        <p class="muted">Se muestran los seis resultados más recientes de trabajadores distintos.</p>
+      }
+    } @else { <p class="muted">Sin resultados para mostrar.</p> }
+  </section>
+  <section class="panel">
+    <h2>{{ grupo() ? 'Consulta grupal' : 'Indicador individual' }}</h2>
+    <div class="indicator">
+      @if (grupo(); as resultado) {
+        <strong>{{ empresaAplicada()?.razonSocial ?? ('Empresa ' + resultado.idEmpresa) }}</strong>
+        <p>{{ resultado.desde | date:'dd/MM/yyyy' }} al {{ resultado.hasta | date:'dd/MM/yyyy' }}</p>
+        <p>{{ tipoAplicado() === 'imc' ? 'IMC' : 'Salto vertical' }}</p>
+      } @else if (ultimo(); as evaluacion) {
+        @if (evaluacion.tipo === 'imc') {
+          <strong>Clasificación: {{ clasificaciones[evaluacion.registro.clasificacion] }}</strong>
+        } @else {
+          <strong>Potencia pico estimada: {{ evaluacion.registro.indicadorRendimiento | number:'1.2-2' }} {{ evaluacion.registro.unidadIndicadorRendimiento }}</strong>
+        }
+        <p>Variación entre el primer y último resultado:
+          @if (variacion() !== null) { {{ variacion() | number:'1.2-2' }} {{ evaluacion.unidad }} }
+          @else { se necesitan dos evaluaciones }
+        </p>
+      } @else { <p>Selecciona un trabajador con evaluaciones.</p> }
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Historial de evaluaciones</h2>
+  @if (historial().length) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th><th>Trabajador</th><th>{{ tipoAplicado() === 'imc' ? 'IMC' : 'Altura' }}</th>
+            <th>{{ tipoAplicado() === 'imc' ? 'Clasificación' : 'Potencia pico estimada' }}</th><th>Detalle</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (fila of historial(); track fila.id) {
+            <tr>
+              <td>{{ fila.registro.fechaEvaluacion | date:'dd/MM/yyyy HH:mm':'-0500' }}</td>
+              <td>{{ fila.registro.trabajador.nombres }} {{ fila.registro.trabajador.apellidos }}</td>
+              <td>{{ fila.valor | number:'1.2-2' }} {{ fila.unidad }}</td>
+              <td>
+                @if (fila.tipo === 'imc') { {{ clasificaciones[fila.registro.clasificacion] }} }
+                @else { {{ fila.registro.indicadorRendimiento | number:'1.2-2' }} {{ fila.registro.unidadIndicadorRendimiento }} }
+              </td>
+              <td><button type="button" class="text-button" [disabled]="ocupado()" (click)="verEvaluacion(fila)">Ver evaluación</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="muted">{{ idAplicado() === null && !grupo() ? 'Selecciona una empresa o un trabajador y aplica los filtros.' : 'No se encontraron evaluaciones en el intervalo.' }}</p>
+  }
+</section>
+
+@if (detalle(); as fila) {
+  <section class="panel">
+    <div class="section-head">
+      <h2>{{ fila.tipo === 'imc' ? 'Evaluación de IMC' : 'Evaluación de salto vertical' }} {{ fila.id }}</h2>
+      <button type="button" class="secondary" (click)="detalle.set(null)">Cerrar detalle</button>
+    </div>
+    <dl class="details-grid">
+      <div><dt>Trabajador</dt><dd>{{ fila.registro.trabajador.nombres }} {{ fila.registro.trabajador.apellidos }}</dd></div>
+      <div><dt>{{ fila.tipo === 'imc' ? 'IMC' : 'Altura del salto' }}</dt><dd>{{ fila.valor | number:'1.2-2' }} {{ fila.unidad }}</dd></div>
+      @if (fila.tipo === 'imc') {
+        <div><dt>Clasificación</dt><dd>{{ clasificaciones[fila.registro.clasificacion] }}</dd></div>
+        <div><dt>Peso</dt><dd>{{ fila.registro.pesoKg }} kg</dd></div>
+        <div><dt>Talla</dt><dd>{{ fila.registro.tallaM }} m</dd></div>
+      } @else {
+        <div><dt>Potencia pico estimada</dt><dd>{{ fila.registro.indicadorRendimiento | number:'1.2-2' }} {{ fila.registro.unidadIndicadorRendimiento }}</dd></div>
+        <div><dt>Masa</dt><dd>{{ fila.registro.masaKg }} kg</dd></div>
+        <div><dt>Alcance de pie</dt><dd>{{ fila.registro.alcancePieCm }} cm</dd></div>
+        <div><dt>Alcance en salto</dt><dd>{{ fila.registro.alcanceSaltoCm }} cm</dd></div>
+      }
+      <div><dt>Fecha</dt><dd>{{ fila.registro.fechaEvaluacion | date:'dd/MM/yyyy HH:mm':'-0500' }}</dd></div>
+    </dl>
+    @if (fila.registro.observaciones) { <p>{{ fila.registro.observaciones }}</p> }
+  </section>
+}

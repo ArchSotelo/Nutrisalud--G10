@@ -1,0 +1,54 @@
+<header class="page-heading">
+  <h1>{{ editando ? 'Editar usuario' : 'Crear usuario' }}</h1>
+  <p>{{ editando ? 'Actualiza los datos, el rol y el estado de la cuenta.' : 'Registra los datos y el acceso de la nueva cuenta.' }}</p>
+</header>
+
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+
+@if (listo()) {
+  <section class="panel" aria-labelledby="titulo-datos-usuario">
+    <h2 id="titulo-datos-usuario">Datos de la cuenta</h2>
+    <form #form="ngForm" (ngSubmit)="guardar(form)">
+      <fieldset class="stack" [disabled]="ocupado()">
+        <div class="form-grid">
+          <label>Nombres <input name="nombres" [(ngModel)]="datos.nombres" required maxlength="100"></label>
+          <label>Apellidos <input name="apellidos" [(ngModel)]="datos.apellidos" required maxlength="100"></label>
+          <label>Correo electrónico
+            <input name="correo" [(ngModel)]="datos.correo" type="email" required email maxlength="254" autocomplete="off">
+          </label>
+          <label>Usuario
+            <input name="username" [(ngModel)]="datos.username" required maxlength="80" autocomplete="off" autocapitalize="none">
+          </label>
+          @if (!editando) {
+            <div>
+              <label for="clave-nuevo-usuario">Contraseña</label>
+              <input id="clave-nuevo-usuario" name="contrasena" [(ngModel)]="datos.contrasena" type="password"
+                     required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="requisito-clave">
+              <small id="requisito-clave" class="muted">Mínimo 8 caracteres.</small>
+            </div>
+          }
+          <label>Rol
+            <select name="rol" [(ngModel)]="datos.rol" required>
+              <option value="MEDICO">Médico ocupacional (MEDICO)</option>
+              <option value="ADMIN">Administrador (ADMIN)</option>
+            </select>
+          </label>
+          <label>Estado
+            <select name="estado" [(ngModel)]="datos.estado">
+              <option [ngValue]="true">Activa</option>
+              <option [ngValue]="false">Inactiva</option>
+            </select>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button class="primary" type="submit" [disabled]="ocupado() || !form.valid">{{ editando ? 'Guardar cambios' : 'Crear cuenta' }}</button>
+        <a class="text-button" routerLink="/usuarios">Cancelar</a>
+      </div>
+    </form>
+  </section>
+} @else {
+  @if (ocupado()) { <p class="muted" role="status">Cargando la cuenta…</p> }
+  <a class="text-button" routerLink="/usuarios">Volver a usuarios</a>
+}
