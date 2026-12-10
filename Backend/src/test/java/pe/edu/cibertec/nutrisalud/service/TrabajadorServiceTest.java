@@ -114,7 +114,7 @@ class TrabajadorServiceTest {
         when(trabajadores.findAllByNroDocumentoOrderByIdAsc("01234567"))
                 .thenReturn(List.of(trabajadorRegistrado()));
 
-        var respuesta = new TrabajadorController(servicio).buscar("01234567");
+        var respuesta = new TrabajadorController(servicio).buscar("01234567", null);
 
         assertEquals(List.of("01234567"), respuesta.trabajadores().stream()
                 .map(TrabajadorResponseDTO::nroDocumento).toList());
@@ -125,10 +125,22 @@ class TrabajadorServiceTest {
     void devuelveMensajeCuandoNoHayCoincidencias() {
         when(trabajadores.findAllByNroDocumentoOrderByIdAsc("00000000")).thenReturn(List.of());
 
-        var respuesta = new TrabajadorController(servicio).buscar("00000000");
+        var respuesta = new TrabajadorController(servicio).buscar("00000000", null);
 
         assertTrue(respuesta.trabajadores().isEmpty());
         assertEquals("No se encontraron trabajadores con ese documento", respuesta.mensaje());
+    }
+
+    @Test
+    void consultaElApellidoSinEspaciosExternos() {
+        when(trabajadores.findAllByApellidosContainingOrderByIdAsc("Tor"))
+                .thenReturn(List.of(trabajadorRegistrado()));
+
+        var respuesta = new TrabajadorController(servicio).buscar(null, "  Tor  ");
+
+        assertEquals(List.of("Torres"), respuesta.trabajadores().stream()
+                .map(TrabajadorResponseDTO::apellidos).toList());
+        assertNull(respuesta.mensaje());
     }
 
     @Test

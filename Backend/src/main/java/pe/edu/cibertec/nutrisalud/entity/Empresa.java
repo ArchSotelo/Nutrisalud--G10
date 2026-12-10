@@ -34,4 +34,12 @@ public class Empresa {
     public Long getId() {
         return id;
     }
+
+    public String getRazonSocial() {
+        return razonSocial;
+    }
+
+    public String getRuc() {
+        return ruc;
+    }
 }

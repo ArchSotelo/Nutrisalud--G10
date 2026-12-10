@@ -3,6 +3,7 @@ package pe.edu.cibertec.nutrisalud.controller;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -24,6 +25,11 @@ public class SaltoVerticalController {
     @GetMapping("/{id}")
     public SaltoVerticalResponseDTO consultar(@PathVariable Long id) {
         return servicio.consultar(id);
+    }
+
+    @GetMapping("/trabajador/{idTrabajador}")
+    public List<SaltoVerticalResponseDTO> listarHistorial(@PathVariable Long idTrabajador) {
+        return servicio.listarHistorial(idTrabajador);
     }
 
     @PostMapping

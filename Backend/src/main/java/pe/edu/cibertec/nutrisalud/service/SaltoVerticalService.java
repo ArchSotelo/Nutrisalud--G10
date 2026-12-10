@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,18 @@ public class SaltoVerticalService {
         return evaluaciones.findById(id)
                 .map(mapper::aRespuesta)
                 .orElseThrow(() -> new SaltoVerticalNoEncontradoException(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SaltoVerticalResponseDTO> listarHistorial(Long idTrabajador) {
+        if (!trabajadores.existsById(idTrabajador)) {
+            throw new TrabajadorNoEncontradoException(idTrabajador);
+        }
+
+        return evaluaciones.findAllByTrabajador_IdOrderByFechaEvaluacionDescIdDesc(idTrabajador)
+                .stream()
+                .map(mapper::aRespuesta)
+                .toList();
     }
 
     @Transactional

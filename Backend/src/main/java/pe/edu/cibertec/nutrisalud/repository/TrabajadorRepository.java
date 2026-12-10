@@ -14,6 +14,8 @@ import pe.edu.cibertec.nutrisalud.entity.Trabajador;
 public interface TrabajadorRepository extends JpaRepository<Trabajador, Long> {
     List<Trabajador> findAllByNroDocumentoOrderByIdAsc(String nroDocumento);
 
+    List<Trabajador> findAllByApellidosContainingOrderByIdAsc(String apellido);
+
     boolean existsByTipoDocumentoAndNroDocumento(TipoDocumento tipoDocumento, String nroDocumento);
 
     boolean existsByTipoDocumentoAndNroDocumentoAndIdNot(

@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -18,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import pe.edu.cibertec.nutrisalud.dto.SesionResponseDTO;
 import pe.edu.cibertec.nutrisalud.repository.UsuarioRepository;
 
@@ -35,6 +38,16 @@ public class ConfiguracionSeguridad {
     }
 
     @Bean
+    SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    @Bean
+    HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
+
+    @Bean
     UserDetailsService usuariosParaAutenticacion(UsuarioRepository usuarios) {
         return username -> {
             String identificador = username.strip();
@@ -49,20 +62,27 @@ public class ConfiguracionSeguridad {
     }
 
     @Bean
-    SecurityFilterChain seguridad(HttpSecurity http, ObjectMapper json) throws Exception {
+    SecurityFilterChain seguridad(HttpSecurity http, ObjectMapper json, SessionRegistry sesiones) throws Exception {
         CookieCsrfTokenRepository tokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
         tokens.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
 
         http
                 .csrf(csrf -> csrf.csrfTokenRepository(tokens).csrfTokenRequestHandler(new ManejadorTokenCsrf()))
                 .requestCache(AbstractHttpConfigurer::disable)
+                .sessionManagement(sesion -> sesion.maximumSessions(-1)
+                        .sessionRegistry(sesiones)
+                        .expiredSessionStrategy(evento -> problema(json, evento.getResponse(), HttpStatus.UNAUTHORIZED,
+                                "El acceso de tu cuenta cambió. Inicia sesión de nuevo")))
                 .authorizeHttpRequests(acceso -> acceso
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/empresas").hasAnyRole("ADMIN", "MEDICO")
                         .requestMatchers(HttpMethod.GET, TRABAJADORES).hasAnyRole("ADMIN", "MEDICO")
                         .requestMatchers(TRABAJADORES).hasRole("ADMIN")
+                        .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/dashboard/evaluaciones").hasRole("MEDICO")
                         .requestMatchers("/api/evaluaciones-imc/**", "/api/evaluaciones-salto-vertical/**")
                         .hasRole("MEDICO")
                         .anyRequest().denyAll())

@@ -253,6 +253,37 @@ class TrabajadorMySqlTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void buscaParteDelApellidoSinDistinguirMayusculasNiTildes() throws Exception {
+        Long id = crearTrabajador("01234567");
+        crearTrabajador("01234568");
+        jdbc.update("UPDATE trabajador SET apellidos = ? WHERE id_trabajador = ?", "Pérez García", id);
+
+        ejecutar(get("/api/trabajadores/buscar").param("apellido", "  GARCIA  "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trabajadores.length()").value(1))
+                .andExpect(jsonPath("$.trabajadores[0].idTrabajador").value(id))
+                .andExpect(jsonPath("$.mensaje").doesNotExist());
+    }
+
+    @Test
+    void buscaElApellidoLiteralYDevuelveMensajeSiNoCoincide() throws Exception {
+        crearTrabajador("01234567");
+
+        ejecutar(get("/api/trabajadores/buscar").param("apellido", "%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trabajadores.length()").value(0))
+                .andExpect(jsonPath("$.mensaje").value("No se encontraron trabajadores con ese apellido"));
+    }
+
+    @Test
+    void rechazaApellidoVacioODosCriterios() throws Exception {
+        ejecutar(get("/api/trabajadores/buscar").param("apellido", "  "))
+                .andExpect(status().isBadRequest());
+        ejecutar(get("/api/trabajadores/buscar").param("apellido", "Torres").param("nroDocumento", "01234567"))
+                .andExpect(status().isBadRequest());
+    }
+
     private Long crearTrabajador(String documento) throws Exception {
         assertEquals(201, registrar(solicitud(empresaId, "DNI", "\"" + documento + "\"", "ana@example.test")));
         return jdbc.queryForObject("SELECT id_trabajador FROM trabajador WHERE id_empresa = ? AND nro_documento = ?",

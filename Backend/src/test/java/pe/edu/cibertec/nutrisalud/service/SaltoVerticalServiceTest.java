@@ -1,6 +1,7 @@
 package pe.edu.cibertec.nutrisalud.service;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +15,7 @@ import pe.edu.cibertec.nutrisalud.entity.Trabajador;
 import pe.edu.cibertec.nutrisalud.entity.Usuario;
 import pe.edu.cibertec.nutrisalud.exception.SaltoVerticalInvalidoException;
 import pe.edu.cibertec.nutrisalud.exception.SaltoVerticalNoEncontradoException;
+import pe.edu.cibertec.nutrisalud.exception.TrabajadorNoEncontradoException;
 import pe.edu.cibertec.nutrisalud.mapper.SaltoVerticalMapper;
 import pe.edu.cibertec.nutrisalud.repository.EvaluacionSaltoVerticalRepository;
 import pe.edu.cibertec.nutrisalud.repository.TrabajadorRepository;
@@ -67,6 +69,22 @@ class SaltoVerticalServiceTest {
 
         assertThrows(SaltoVerticalNoEncontradoException.class, () -> servicio().consultar(10L));
         verifyNoInteractions(trabajadores, usuarios);
+    }
+
+    @Test
+    void devuelveHistorialVacioParaTrabajadorSinSaltos() {
+        when(trabajadores.existsById(1L)).thenReturn(true);
+        when(evaluaciones.findAllByTrabajador_IdOrderByFechaEvaluacionDescIdDesc(1L)).thenReturn(List.of());
+
+        assertTrue(servicio().listarHistorial(1L).isEmpty());
+    }
+
+    @Test
+    void rechazaConsultarHistorialDeTrabajadorInexistente() {
+        when(trabajadores.existsById(1L)).thenReturn(false);
+
+        assertThrows(TrabajadorNoEncontradoException.class, () -> servicio().listarHistorial(1L));
+        verifyNoInteractions(evaluaciones);
     }
 
     private SaltoVerticalService servicio() {

@@ -178,6 +178,59 @@ class SaltoVerticalMySqlTest {
                         .value("No existe una evaluación de salto vertical con ID " + Long.MAX_VALUE));
     }
 
+    @Test
+    void listaSoloLosSaltosDelTrabajadorDeMasRecienteAMasAntiguo() throws Exception {
+        jdbc.update("""
+                INSERT INTO evaluacion_salto_vertical
+                    (id_trabajador, id_usuario, fecha_evaluacion, masa_kg, alcance_pie_cm,
+                     alcance_salto_cm, altura_salto_cm, indicador_rendimiento)
+                VALUES (?, ?, '2025-01-06 10:00:00', 70, 200, 240, 40, 3544),
+                       (?, ?, '2025-01-05 10:00:00', 70, 200, 250, 50, 4151),
+                       (?, ?, '2025-01-06 10:00:00', 70, 200, 245, 45, 3847.50)
+                """, trabajador, medico, trabajador, medico, trabajador, medico);
+
+        Long empresa = jdbc.queryForObject("SELECT id_empresa FROM empresa WHERE ruc = ?", Long.class, RUC);
+        String documentoOtro = "00129008";
+        jdbc.update("""
+                INSERT INTO trabajador (id_empresa, nro_documento, nombres, apellidos, correo)
+                VALUES (?, ?, 'Otro', 'Trabajador', 'otro.salto@example.test')
+                """, empresa, documentoOtro);
+        Long otro = jdbc.queryForObject("SELECT id_trabajador FROM trabajador WHERE id_empresa = ? AND nro_documento = ?",
+                Long.class, empresa, documentoOtro);
+        try {
+            ejecutar(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+                    .content(solicitud(otro, medico, "70", "200", "255"))).andExpect(status().isCreated());
+
+            ejecutar(get("/api/evaluaciones-salto-vertical/trabajador/{idTrabajador}", trabajador))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(3))
+                    .andExpect(jsonPath("$[0].idTrabajador").value(trabajador))
+                    .andExpect(jsonPath("$[0].alturaSaltoCm").value(45.0))
+                    .andExpect(jsonPath("$[0].unidadAlturaSalto").value("cm"))
+                    .andExpect(jsonPath("$[0].indicadorRendimiento").value(3847.50))
+                    .andExpect(jsonPath("$[0].unidadIndicadorRendimiento").value("W"))
+                    .andExpect(jsonPath("$[1].alturaSaltoCm").value(40.0))
+                    .andExpect(jsonPath("$[2].alturaSaltoCm").value(50.0));
+        } finally {
+            jdbc.update("DELETE FROM evaluacion_salto_vertical WHERE id_trabajador = ?", otro);
+            jdbc.update("DELETE FROM trabajador WHERE id_trabajador = ?", otro);
+        }
+    }
+
+    @Test
+    void devuelveHistorialVacioSiElTrabajadorNoTieneSaltos() throws Exception {
+        ejecutar(get("/api/evaluaciones-salto-vertical/trabajador/{idTrabajador}", trabajador))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void devuelve404SiElTrabajadorDelHistorialNoExiste() throws Exception {
+        ejecutar(get("/api/evaluaciones-salto-vertical/trabajador/{idTrabajador}", Long.MAX_VALUE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Trabajador no encontrado"));
+    }
+
     private void verificarSinSaltos() {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM evaluacion_salto_vertical WHERE id_trabajador = ?",
                 Integer.class, trabajador));

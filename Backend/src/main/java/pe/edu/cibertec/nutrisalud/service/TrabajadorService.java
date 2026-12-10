@@ -58,6 +58,13 @@ public class TrabajadorService {
     }
 
     @Transactional(readOnly = true)
+    public List<TrabajadorResponseDTO> buscarPorApellido(String apellido) {
+        return trabajadores.findAllByApellidosContainingOrderByIdAsc(apellido).stream()
+                .map(mapper::aRespuesta)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public TrabajadorResponseDTO consultar(Long id) {
         return trabajadores.findById(id)
                 .map(mapper::aRespuesta)
