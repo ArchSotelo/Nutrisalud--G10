@@ -5,7 +5,10 @@
 .env
 .env.*
 
-# IntelliJ IDEA
+# Archivos del IDE
 .idea/
 *.iml
 /out/
+
+# Registros locales
+*.log

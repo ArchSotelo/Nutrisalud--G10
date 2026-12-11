@@ -11,6 +11,7 @@ import pe.edu.cibertec.nutrisalud.dto.TrabajadorResponseDTO;
 import pe.edu.cibertec.nutrisalud.entity.Empresa;
 import pe.edu.cibertec.nutrisalud.entity.Trabajador;
 import pe.edu.cibertec.nutrisalud.exception.DocumentoDuplicadoException;
+import pe.edu.cibertec.nutrisalud.exception.EmpresaConflictoException;
 import pe.edu.cibertec.nutrisalud.exception.EmpresaNoEncontradaException;
 import pe.edu.cibertec.nutrisalud.exception.TrabajadorConReferenciasException;
 import pe.edu.cibertec.nutrisalud.exception.TrabajadorNoEncontradoException;
@@ -33,7 +34,7 @@ public class TrabajadorService {
 
     @Transactional
     public TrabajadorResponseDTO registrar(TrabajadorRequestDTO solicitud) {
-        Empresa empresa = buscarEmpresa(solicitud.idEmpresa());
+        Empresa empresa = buscarEmpresaActiva(solicitud.idEmpresa());
 
         if (trabajadores.existsByTipoDocumentoAndNroDocumento(
                 solicitud.tipoDocumento(), solicitud.nroDocumento())) {
@@ -75,7 +76,9 @@ public class TrabajadorService {
     public TrabajadorResponseDTO actualizar(Long id, TrabajadorRequestDTO solicitud) {
         Trabajador trabajador = trabajadores.buscarConBloqueoDeEscritura(id)
                 .orElseThrow(() -> new TrabajadorNoEncontradoException(id));
-        Empresa empresa = buscarEmpresa(solicitud.idEmpresa());
+        Empresa empresaActual = trabajador.getEmpresa();
+        Empresa empresa = solicitud.idEmpresa().equals(empresaActual.getId())
+                ? empresaActual : buscarEmpresaActiva(solicitud.idEmpresa());
 
         if (trabajadores.existsByTipoDocumentoAndNroDocumentoAndIdNot(
                 solicitud.tipoDocumento(), solicitud.nroDocumento(), id)) {
@@ -101,9 +104,13 @@ public class TrabajadorService {
         }
     }
 
-    private Empresa buscarEmpresa(Long idEmpresa) {
-        return empresas.findById(idEmpresa)
+    private Empresa buscarEmpresaActiva(Long idEmpresa) {
+        Empresa empresa = empresas.buscarParaAsignarTrabajador(idEmpresa)
                 .orElseThrow(() -> new EmpresaNoEncontradaException(idEmpresa));
+        if (!empresa.isEstado()) {
+            throw new EmpresaConflictoException("Selecciona una empresa activa para asignar al trabajador.");
+        }
+        return empresa;
     }
 
     private TrabajadorResponseDTO guardar(Trabajador trabajador, Long idEmpresa) {

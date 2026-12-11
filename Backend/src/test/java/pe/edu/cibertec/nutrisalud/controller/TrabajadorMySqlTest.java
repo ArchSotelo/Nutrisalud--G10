@@ -119,6 +119,17 @@ class TrabajadorMySqlTest {
     }
 
     @Test
+    void rechazaRegistrarConEmpresaInactiva() throws Exception {
+        jdbc.update("UPDATE empresa SET estado = false WHERE id_empresa = ?", empresaId);
+
+        ejecutar(post("/api/trabajadores").contentType(APPLICATION_JSON)
+                        .content(solicitud(empresaId, "DNI", "\"01234567\"", "ana@example.test")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Selecciona una empresa activa para asignar al trabajador."));
+        assertEquals(0, cantidadRegistrada());
+    }
+
+    @Test
     void permiteElMismoNumeroConDistintoTipo() throws Exception {
         assertEquals(201, registrar(solicitud(empresaId, "DNI", "\"01234567\"", "ana@example.test")));
         assertEquals(409, registrar(solicitud(empresaId, "DNI", "\"01234567\"", "ana@example.test")));
@@ -165,6 +176,37 @@ class TrabajadorMySqlTest {
         ejecutar(get("/api/trabajadores/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.correo").value("nuevo@example.test"));
+    }
+
+    @Test
+    void conservaLaEmpresaActualInactivaYSoloPermiteCambiarAUnaActiva() throws Exception {
+        Long id = crearTrabajador("01234567");
+        jdbc.update("UPDATE empresa SET estado = false WHERE id_empresa = ?", empresaId);
+        String rucDestino = "00000000935";
+        jdbc.update("INSERT INTO empresa (razon_social, ruc, estado) VALUES ('Empresa destino', ?, false)", rucDestino);
+        Long destino = jdbc.queryForObject("SELECT id_empresa FROM empresa WHERE ruc = ?", Long.class, rucDestino);
+        try {
+            ejecutar(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
+                            .content(solicitud(empresaId, "DNI", "\"01234567\"", "nuevo@example.test")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.idEmpresa").value(empresaId))
+                    .andExpect(jsonPath("$.correo").value("nuevo@example.test"));
+
+            String cambio = solicitud(destino, "DNI", "\"01234567\"", "nuevo@example.test");
+            ejecutar(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON).content(cambio))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("Selecciona una empresa activa para asignar al trabajador."));
+            ejecutar(get("/api/trabajadores/{id}", id))
+                    .andExpect(jsonPath("$.idEmpresa").value(empresaId));
+
+            jdbc.update("UPDATE empresa SET estado = true WHERE id_empresa = ?", destino);
+            ejecutar(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON).content(cambio))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.idEmpresa").value(destino));
+        } finally {
+            jdbc.update("DELETE FROM trabajador WHERE id_trabajador = ?", id);
+            jdbc.update("DELETE FROM empresa WHERE id_empresa = ?", destino);
+        }
     }
 
     @Test

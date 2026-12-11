@@ -33,6 +33,11 @@ public class ManejadorGlobalExcepciones {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, excepcion.getMessage());
     }
 
+    @ExceptionHandler(EmpresaConflictoException.class)
+    public ProblemDetail empresaConflicto(EmpresaConflictoException excepcion) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, excepcion.getMessage());
+    }
+
     @ExceptionHandler(DocumentoDuplicadoException.class)
     public ProblemDetail documentoDuplicado(DocumentoDuplicadoException excepcion) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, excepcion.getMessage());

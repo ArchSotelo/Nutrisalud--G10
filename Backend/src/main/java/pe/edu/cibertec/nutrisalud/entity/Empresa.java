@@ -31,6 +31,20 @@ public class Empresa {
     protected Empresa() {
     }
 
+    public Empresa(String razonSocial, String ruc, String sector, String direccion, String telefono, boolean estado) {
+        actualizar(razonSocial, ruc, sector, direccion, telefono, estado);
+    }
+
+    public void actualizar(String razonSocial, String ruc, String sector, String direccion, String telefono,
+            boolean estado) {
+        this.razonSocial = razonSocial;
+        this.ruc = ruc;
+        this.sector = sector;
+        this.direccion = direccion;
+        this.telefono = telefono;
+        this.estado = estado;
+    }
+
     public Long getId() {
         return id;
     }
@@ -41,5 +55,21 @@ public class Empresa {
 
     public String getRuc() {
         return ruc;
+    }
+
+    public String getSector() {
+        return sector;
+    }
+
+    public String getDireccion() {
+        return direccion;
+    }
+
+    public String getTelefono() {
+        return telefono;
+    }
+
+    public boolean isEstado() {
+        return estado;
     }
 }

@@ -98,10 +98,43 @@ class SesionMySqlTest {
     }
 
     @Test
+    void medicoPuedeRegistrarTrabajadoresPeroNoEditarlosNiEliminarlos() throws Exception {
+        MockHttpSession medico = autenticar(MEDICO);
+        String ruc = "00000000936";
+        String documento = "00000936";
+        jdbc.update("INSERT INTO empresa (razon_social, ruc) VALUES ('Empresa de prueba médica', ?)", ruc);
+        Long empresa = jdbc.queryForObject("SELECT id_empresa FROM empresa WHERE ruc = ?", Long.class, ruc);
+        String datos = """
+                {"idEmpresa":%s,"tipoDocumento":"DNI","nroDocumento":"%s","nombres":"Ana",
+                 "apellidos":"Prueba","correo":"registro-medico@example.test"}
+                """.formatted(empresa, documento);
+        try {
+            mvc.perform(post("/api/trabajadores").session(medico).contentType(APPLICATION_JSON).content(datos))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/trabajadores").session(medico).with(csrfEnEncabezado())
+                            .contentType(APPLICATION_JSON).content(datos))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.nroDocumento").value(documento));
+
+            Long id = jdbc.queryForObject("SELECT id_trabajador FROM trabajador WHERE id_empresa = ? AND nro_documento = ?",
+                    Long.class, empresa, documento);
+            mvc.perform(get("/api/trabajadores/{id}", id).session(medico)).andExpect(status().isOk());
+            mvc.perform(put("/api/trabajadores/{id}", id).session(medico).with(csrfEnEncabezado())
+                            .contentType(APPLICATION_JSON).content(datos))
+                    .andExpect(status().isForbidden());
+            mvc.perform(delete("/api/trabajadores/{id}", id).session(medico).with(csrfEnEncabezado()))
+                    .andExpect(status().isForbidden());
+        } finally {
+            jdbc.update("DELETE FROM trabajador WHERE id_empresa = ? AND nro_documento = ?", empresa, documento);
+            jdbc.update("DELETE FROM empresa WHERE id_empresa = ?", empresa);
+        }
+    }
+
+    @Test
     void listaEmpresasPorRazonSocialParaLosDosRoles() throws Exception {
         String rucAlfa = "00000000931";
         String rucBeta = "00000000932";
-        jdbc.update("INSERT INTO empresa (razon_social, ruc) VALUES (?, ?), (?, ?)",
+        jdbc.update("INSERT INTO empresa (razon_social, ruc, estado) VALUES (?, ?, false), (?, ?, true)",
                 "Beta catálogo", rucBeta, "Alfa catálogo", rucAlfa);
         try {
             Long alfaId = jdbc.queryForObject("SELECT id_empresa FROM empresa WHERE ruc = ?", Long.class, rucAlfa);
@@ -115,9 +148,85 @@ class SesionMySqlTest {
                     .andExpect(jsonPath(filtro + ".idEmpresa").value(contains(alfaId.intValue(), betaId.intValue())));
             mvc.perform(get("/api/empresas").session(autenticar(MEDICO)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath(filtro + ".ruc").value(contains(rucAlfa, rucBeta)));
+                    .andExpect(jsonPath(filtro + ".ruc").value(contains(rucAlfa, rucBeta)))
+                    .andExpect(jsonPath(filtro + ".estado").value(contains(true, false)));
         } finally {
             jdbc.update("DELETE FROM empresa WHERE ruc IN (?, ?)", rucAlfa, rucBeta);
+        }
+    }
+
+    @Test
+    void administraEmpresasConValidacionDeRuc() throws Exception {
+        String ruc = "00000000933";
+        MockHttpSession admin = autenticar(ADMIN);
+        String datos = """
+                {"razonSocial":"  Empresa de prueba  ","ruc":"%s","sector":"  Salud  ",
+                 "direccion":"Av. Lima 123","telefono":"555-0100","estado":true}
+                """.formatted(ruc);
+        try {
+            mvc.perform(post("/api/empresas").session(admin).with(csrfEnEncabezado())
+                            .contentType(APPLICATION_JSON).content(datos.replace(ruc, "123")))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(post("/api/empresas").session(admin).with(csrfEnEncabezado())
+                            .contentType(APPLICATION_JSON).content(datos))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.razonSocial").value("Empresa de prueba"))
+                    .andExpect(jsonPath("$.sector").value("Salud"));
+            mvc.perform(post("/api/empresas").session(admin).with(csrfEnEncabezado())
+                            .contentType(APPLICATION_JSON).content(datos))
+                    .andExpect(status().isConflict());
+
+            Long id = jdbc.queryForObject("SELECT id_empresa FROM empresa WHERE ruc = ?", Long.class, ruc);
+            mvc.perform(get("/api/empresas/gestion").session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.ruc == '" + ruc + "')].estado").value(contains(true)));
+            mvc.perform(put("/api/empresas/{id}", id).session(admin).with(csrfEnEncabezado())
+                            .contentType(APPLICATION_JSON).content(datos.replace("true", "false")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.estado").value(false));
+            mvc.perform(get("/api/empresas/{id}", id).session(admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.telefono").value("555-0100"))
+                    .andExpect(jsonPath("$.estado").value(false));
+            mvc.perform(delete("/api/empresas/{id}", id).session(admin).with(csrfEnEncabezado()))
+                    .andExpect(status().isNoContent());
+            mvc.perform(get("/api/empresas/{id}", id).session(admin)).andExpect(status().isNotFound());
+        } finally {
+            jdbc.update("DELETE FROM empresa WHERE ruc = ?", ruc);
+        }
+    }
+
+    @Test
+    void exigeAdministradorParaGestionarEmpresas() throws Exception {
+        MockHttpSession medico = autenticar(MEDICO);
+        mvc.perform(get("/api/empresas/gestion").session(medico)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/empresas/1").session(medico)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/empresas").session(medico).with(csrfEnEncabezado()))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/empresas/1").session(medico).with(csrfEnEncabezado()))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/empresas/1").session(medico).with(csrfEnEncabezado()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void impideEliminarEmpresaConTrabajadores() throws Exception {
+        String ruc = "00000000934";
+        String documento = "00000934";
+        jdbc.update("INSERT INTO empresa (razon_social, ruc) VALUES ('Empresa vinculada', ?)", ruc);
+        Long id = jdbc.queryForObject("SELECT id_empresa FROM empresa WHERE ruc = ?", Long.class, ruc);
+        try {
+            jdbc.update("""
+                    INSERT INTO trabajador (id_empresa, nro_documento, nombres, apellidos, correo)
+                    VALUES (?, ?, 'Trabajador', 'Prueba', 'trabajador-empresa@example.test')
+                    """, id, documento);
+            mvc.perform(delete("/api/empresas/{id}", id).session(autenticar(ADMIN)).with(csrfEnEncabezado()))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value(
+                            "La empresa tiene trabajadores asociados. Puedes desactivarla desde Editar."));
+        } finally {
+            jdbc.update("DELETE FROM trabajador WHERE id_empresa = ? AND nro_documento = ?", id, documento);
+            jdbc.update("DELETE FROM empresa WHERE id_empresa = ?", id);
         }
     }
 

@@ -15,6 +15,7 @@ import pe.edu.cibertec.nutrisalud.entity.Empresa;
 import pe.edu.cibertec.nutrisalud.entity.TipoDocumento;
 import pe.edu.cibertec.nutrisalud.entity.Trabajador;
 import pe.edu.cibertec.nutrisalud.exception.DocumentoDuplicadoException;
+import pe.edu.cibertec.nutrisalud.exception.EmpresaConflictoException;
 import pe.edu.cibertec.nutrisalud.exception.EmpresaNoEncontradaException;
 import pe.edu.cibertec.nutrisalud.exception.TrabajadorConReferenciasException;
 import pe.edu.cibertec.nutrisalud.exception.TrabajadorNoEncontradoException;
@@ -48,7 +49,8 @@ class TrabajadorServiceTest {
 
     @Test
     void guardaYDevuelveLosDatosConLosValoresIniciales() {
-        when(empresas.findById(7L)).thenReturn(Optional.of(empresa));
+        when(empresas.buscarParaAsignarTrabajador(7L)).thenReturn(Optional.of(empresa));
+        when(empresa.isEstado()).thenReturn(true);
         when(empresa.getId()).thenReturn(7L);
         when(trabajadores.saveAndFlush(any(Trabajador.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
 
@@ -65,7 +67,7 @@ class TrabajadorServiceTest {
 
     @Test
     void rechazaEmpresaInexistente() {
-        when(empresas.findById(7L)).thenReturn(Optional.empty());
+        when(empresas.buscarParaAsignarTrabajador(7L)).thenReturn(Optional.empty());
 
         assertThrows(EmpresaNoEncontradaException.class, () -> servicio.registrar(solicitud));
         verifyNoInteractions(trabajadores);
@@ -73,7 +75,8 @@ class TrabajadorServiceTest {
 
     @Test
     void traduceLaClaveForaneaSiLaEmpresaDesapareceAntesDelGuardado() {
-        when(empresas.findById(7L)).thenReturn(Optional.of(empresa));
+        when(empresas.buscarParaAsignarTrabajador(7L)).thenReturn(Optional.of(empresa));
+        when(empresa.isEstado()).thenReturn(true);
         var errorSql = new SQLException("Violación de clave foránea", "23000", 1452);
         var restriccion = new ConstraintViolationException("Inserción rechazada", errorSql, null);
         when(trabajadores.saveAndFlush(any(Trabajador.class)))
@@ -84,12 +87,22 @@ class TrabajadorServiceTest {
 
     @Test
     void rechazaDocumentoDuplicadoSinGuardar() {
-        when(empresas.findById(7L)).thenReturn(Optional.of(empresa));
+        when(empresas.buscarParaAsignarTrabajador(7L)).thenReturn(Optional.of(empresa));
+        when(empresa.isEstado()).thenReturn(true);
         when(trabajadores.existsByTipoDocumentoAndNroDocumento(TipoDocumento.DNI, "01234567"))
                 .thenReturn(true);
 
         assertThrows(DocumentoDuplicadoException.class, () -> servicio.registrar(solicitud));
         verify(trabajadores, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rechazaEmpresaInactivaAlRegistrar() {
+        when(empresas.buscarParaAsignarTrabajador(7L)).thenReturn(Optional.of(empresa));
+        when(empresa.isEstado()).thenReturn(false);
+
+        assertThrows(EmpresaConflictoException.class, () -> servicio.registrar(solicitud));
+        verifyNoInteractions(trabajadores);
     }
 
     @Test
@@ -147,7 +160,7 @@ class TrabajadorServiceTest {
     void actualizaTrabajadorConSuMismoDocumento() {
         Trabajador trabajador = trabajadorRegistrado();
         when(trabajadores.buscarConBloqueoDeEscritura(9L)).thenReturn(Optional.of(trabajador));
-        when(empresas.findById(7L)).thenReturn(Optional.of(empresa));
+        when(empresa.getId()).thenReturn(7L);
         when(trabajadores.saveAndFlush(trabajador)).thenReturn(trabajador);
 
         var respuesta = servicio.actualizar(9L, solicitud);
@@ -161,7 +174,7 @@ class TrabajadorServiceTest {
     void rechazaEditarConDocumentoDeOtroTrabajador() {
         Trabajador trabajador = trabajadorRegistrado();
         when(trabajadores.buscarConBloqueoDeEscritura(9L)).thenReturn(Optional.of(trabajador));
-        when(empresas.findById(7L)).thenReturn(Optional.of(empresa));
+        when(empresa.getId()).thenReturn(7L);
         when(trabajadores.existsByTipoDocumentoAndNroDocumentoAndIdNot(TipoDocumento.DNI, "01234567", 9L))
                 .thenReturn(true);
 
