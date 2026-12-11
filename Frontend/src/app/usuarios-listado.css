@@ -1,0 +1,2 @@
+.usuario-identidad { display: grid; min-width: 0; }
+.usuario-alias { color: var(--muted); font-size: .8rem; font-weight: 400; overflow-wrap: anywhere; }

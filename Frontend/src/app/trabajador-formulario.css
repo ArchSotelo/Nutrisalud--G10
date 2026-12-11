@@ -1,0 +1,28 @@
+:host { display: block; color-scheme: only light; }
+.encabezado { max-width: 900px; }
+.volver { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 12px; font-weight: 650; text-decoration: none; }
+.volver:hover { text-decoration: underline; }
+.encabezado h1 { letter-spacing: -.03em; }
+.formulario { max-width: 900px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.bloque { padding: 20px 24px; border-bottom: 1px solid var(--border); }
+.bloque h2 { margin: 0; font-size: 1.05rem; }
+.ayuda { color: var(--muted); font-size: .8rem; font-weight: 400; }
+.bloque > .ayuda { margin-top: 4px; }
+.campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin-top: 16px; }
+.campos label { display: block; min-width: 0; }
+.campos input, .campos select { display: block; margin-top: 5px; }
+.campos small { display: block; margin-top: 4px; }
+.obligatorio, .error-campo { color: var(--red); }
+.error-campo { font-weight: 400; font-size: .8rem; }
+.bloque .notice { margin-top: 14px; }
+.adicionales { padding: 18px 24px; }
+.adicionales summary { font-size: .95rem; }
+.pie { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 16px 24px; border-top: 1px solid var(--border); }
+.acciones { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.cancelar { display: inline-flex; align-items: center; min-height: 44px; padding: 9px 14px; border: 1px solid var(--field-border); border-radius: 8px; color: var(--brand); font-weight: 650; text-decoration: none; }
+.cancelar:hover { background: var(--mint); }
+@media (max-width: 560px) {
+  .bloque, .adicionales, .pie { padding-inline: 16px; }
+  .campos { grid-template-columns: minmax(0, 1fr); }
+}

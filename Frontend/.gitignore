@@ -1,5 +1,15 @@
-/.angular/
-/dist/
+# Dependencias y compilación de Angular
 /node_modules/
+/dist/
+/.angular/
+
+# Variables de entorno locales
 .env
 .env.*
+
+# Archivos del IDE
+.idea/
+*.iml
+
+# Registros locales
+*.log

@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Api, clasificaciones, DashboardGrupo, Empresa, Imc, mensajeError, Salto, Trabajador } from './api';
 
 type TipoEvaluacion = 'imc' | 'salto';
+type FiltroEvaluacion = TipoEvaluacion | 'ambas';
 type FilaHistorial = ({ tipo: 'imc'; registro: Imc } | { tipo: 'salto'; registro: Salto }) &
   { id: number; valor: number; unidad: string };
 
@@ -21,7 +22,7 @@ export class Historial implements OnInit {
   readonly idEmpresa = signal<number | null>(null);
   readonly idAplicado = signal<number | null>(null);
   readonly grupo = signal<DashboardGrupo | null>(null);
-  readonly tipoAplicado = signal<TipoEvaluacion>('imc');
+  readonly tipoAplicado = signal<FiltroEvaluacion>('imc');
   readonly historial = signal<FilaHistorial[]>([]);
   readonly detalle = signal<FilaHistorial | null>(null);
   readonly error = signal('');
@@ -36,7 +37,7 @@ export class Historial implements OnInit {
   readonly ultimo = computed(() => this.historial()[0] ?? null);
   readonly variacion = computed(() => {
     const filas = this.historial();
-    return filas.length > 1 ? filas[0].valor - filas[filas.length - 1].valor : null;
+    return this.tipoAplicado() !== 'ambas' && filas.length > 1 ? filas[0].valor - filas[filas.length - 1].valor : null;
   });
   readonly resultadosRecientes = computed(() => {
     const filas = this.historial();
@@ -53,12 +54,11 @@ export class Historial implements OnInit {
   });
   readonly escala = computed(() => Math.max(1, ...this.resultadosRecientes().map(fila => fila.valor)));
   idTrabajador: number | null = null;
-  tipo: TipoEvaluacion = 'imc';
+  tipo: FiltroEvaluacion = 'imc';
   desde = '';
   hasta = '';
 
   async ngOnInit() {
-    this.tipo = this.ruta.snapshot.queryParamMap.get('tipo') === 'salto' ? 'salto' : 'imc';
     await this.operar(async () => {
       const [trabajadores, empresas] = await Promise.all([this.api.listarTrabajadores(), this.api.listarEmpresas()]);
       this.trabajadores.set(trabajadores);
@@ -66,14 +66,27 @@ export class Historial implements OnInit {
     });
     const id = Number(this.ruta.snapshot.queryParamMap.get('trabajador'));
     if (this.trabajadores().some(persona => persona.idTrabajador === id)) {
-      this.idTrabajador = id;
+      this.cambiarTrabajador(id);
+      const tipo = this.ruta.snapshot.queryParamMap.get('tipo');
+      if (tipo === 'imc' || tipo === 'salto') this.tipo = tipo;
       await this.aplicar();
     }
   }
 
   cambiarEmpresa(empresa: number | null) {
     this.idEmpresa.set(empresa);
-    this.idTrabajador = null;
+    this.cambiarTrabajador(null);
+  }
+
+  cambiarTrabajador(id: number | null) {
+    if (id !== null && this.idTrabajador === null) {
+      this.tipo = 'ambas';
+      this.desde = '';
+      this.hasta = '';
+    } else if (id === null && this.tipo === 'ambas') {
+      this.tipo = 'imc';
+    }
+    this.idTrabajador = id;
   }
 
   aplicar() {
@@ -92,22 +105,28 @@ export class Historial implements OnInit {
         return;
       }
       return this.operar(async () => {
-        const resultado = await this.api.dashboardGrupal(empresa, tipo === 'imc' ? 'IMC' : 'SALTO_VERTICAL', desde, hasta);
+        this.limpiarResultados();
+        const tipoGrupo = tipo === 'salto' ? 'salto' : 'imc';
+        const resultado = await this.api.dashboardGrupal(empresa, tipoGrupo === 'imc' ? 'IMC' : 'SALTO_VERTICAL', desde, hasta);
         this.historial.set(resultado.evaluaciones.map(filaHistorial));
         this.grupo.set(resultado);
-        this.idAplicado.set(null);
-        this.tipoAplicado.set(tipo);
-        this.detalle.set(null);
+        this.tipoAplicado.set(tipoGrupo);
       });
     }
     return this.operar(async () => {
-      this.detalle.set(null);
-      const filas = tipo === 'imc' ? await this.api.historialImc(id) : await this.api.historialSalto(id);
+      this.limpiarResultados();
+      const [imc, saltos] = await Promise.all([
+        tipo === 'salto' ? [] : this.api.historialImc(id),
+        tipo === 'imc' ? [] : this.api.historialSalto(id)
+      ]);
+      const filas = [...imc, ...saltos];
+      if (tipo === 'ambas') {
+        filas.sort((a, b) => Date.parse(b.fechaEvaluacion) - Date.parse(a.fechaEvaluacion));
+      }
       this.historial.set(filas.filter(fila => {
         const dia = formatDate(fila.fechaEvaluacion, 'yyyy-MM-dd', 'en-US', '-0500');
         return (!desde || dia >= desde) && (!hasta || dia <= hasta);
       }).map(filaHistorial));
-      this.grupo.set(null);
       this.idAplicado.set(id);
       this.tipoAplicado.set(tipo);
     });
@@ -119,6 +138,13 @@ export class Historial implements OnInit {
       const evaluacion = fila.tipo === 'imc' ? await this.api.consultarImc(fila.id) : await this.api.consultarSalto(fila.id);
       this.detalle.set(filaHistorial(evaluacion));
     });
+  }
+
+  private limpiarResultados() {
+    this.historial.set([]);
+    this.grupo.set(null);
+    this.idAplicado.set(null);
+    this.detalle.set(null);
   }
 
   private async operar(accion: () => Promise<void>) {

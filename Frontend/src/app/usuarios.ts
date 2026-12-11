@@ -7,7 +7,7 @@ import { Api, mensajeError, RolUsuario, Usuario } from './api';
   selector: 'app-usuarios',
   imports: [FormsModule, RouterLink],
   templateUrl: './usuarios.html',
-  styleUrl: './usuarios.css'
+  styleUrls: ['./listado.css', './trabajadores.css', './usuarios-listado.css']
 })
 export class Usuarios implements OnInit {
   private readonly api = inject(Api);
@@ -21,7 +21,7 @@ export class Usuarios implements OnInit {
   readonly termino = signal('');
   readonly rol = signal<RolUsuario | ''>('');
   readonly estado = signal<'activa' | 'inactiva' | ''>('');
-  readonly porPagina = signal(10);
+  readonly porPagina = signal(5);
   readonly pagina = signal(1);
   readonly cuentasFiltradas = computed(() => {
     const termino = normalizar(this.termino().trim());
@@ -56,11 +56,12 @@ export class Usuarios implements OnInit {
     }
   }
 
-  limpiarFiltros() {
+  limpiarFiltros(busqueda: HTMLInputElement) {
     this.termino.set('');
     this.rol.set('');
     this.estado.set('');
     this.pagina.set(1);
+    busqueda.focus();
   }
 
   confirmarEliminacion(cuenta: Usuario, dialogo: HTMLDialogElement) {

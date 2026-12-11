@@ -1,53 +1,79 @@
-<header class="page-heading">
+<header class="page-heading encabezado">
+  <a class="volver" routerLink="/usuarios">‹ <span>Usuarios</span></a>
   <h1>{{ editando ? 'Editar usuario' : 'Crear usuario' }}</h1>
-  <p>{{ editando ? 'Actualiza los datos, el rol y el estado de la cuenta.' : 'Registra los datos y el acceso de la nueva cuenta.' }}</p>
+  <p>{{ editando ? 'Actualiza los datos, el rol y el estado de la cuenta.' : 'Registra los datos y asigna el acceso de la nueva cuenta.' }}</p>
 </header>
 
 @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
 
 @if (listo()) {
-  <section class="panel" aria-labelledby="titulo-datos-usuario">
-    <h2 id="titulo-datos-usuario">Datos de la cuenta</h2>
-    <form #form="ngForm" (ngSubmit)="guardar(form)">
-      <fieldset class="stack" [disabled]="ocupado()">
-        <div class="form-grid">
-          <label>Nombres <input name="nombres" [(ngModel)]="datos.nombres" required maxlength="100"></label>
-          <label>Apellidos <input name="apellidos" [(ngModel)]="datos.apellidos" required maxlength="100"></label>
-          <label>Correo electrónico
-            <input name="correo" [(ngModel)]="datos.correo" type="email" required email maxlength="254" autocomplete="off">
+  <form class="formulario" #form="ngForm" (ngSubmit)="guardar(form)">
+    <fieldset [disabled]="ocupado()">
+      <section class="bloque" aria-labelledby="datos-personales-usuario">
+        <h2 id="datos-personales-usuario">Datos personales</h2>
+        <p class="ayuda">Los campos con * son obligatorios.</p>
+        <div class="campos">
+          <label>Nombres <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="nombres" [(ngModel)]="datos.nombres" required maxlength="100" autocomplete="given-name" placeholder="Ej. Ana">
           </label>
-          <label>Usuario
-            <input name="username" [(ngModel)]="datos.username" required maxlength="80" autocomplete="off" autocapitalize="none">
+          <label>Apellidos <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="apellidos" [(ngModel)]="datos.apellidos" required maxlength="100" autocomplete="family-name" placeholder="Ej. Torres">
+          </label>
+          <label>Correo electrónico <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="correo" [(ngModel)]="datos.correo" type="email" required email maxlength="254" autocomplete="off" placeholder="nombre@ejemplo.com">
+          </label>
+        </div>
+      </section>
+      <section class="bloque" aria-labelledby="datos-acceso-usuario">
+        <h2 id="datos-acceso-usuario">Datos de acceso</h2>
+        <div class="campos">
+          <label>Usuario <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="username" [(ngModel)]="datos.username" required maxlength="80" autocomplete="off" autocapitalize="none" placeholder="Ej. atorres">
           </label>
           @if (!editando) {
-            <div>
-              <label for="clave-nuevo-usuario">Contraseña</label>
-              <input id="clave-nuevo-usuario" name="contrasena" [(ngModel)]="datos.contrasena" type="password"
-                     required minlength="8" maxlength="72" autocomplete="new-password" aria-describedby="requisito-clave">
-              <small id="requisito-clave" class="muted">Mínimo 8 caracteres.</small>
+            <div class="campo-clave">
+              <label for="clave-nuevo-usuario">Contraseña <span class="obligatorio" aria-hidden="true">*</span></label>
+              <div class="entrada-clave">
+                <input id="clave-nuevo-usuario" name="contrasena" [(ngModel)]="datos.contrasena"
+                       [type]="mostrarContrasena() ? 'text' : 'password'" required minlength="8" maxlength="72"
+                       autocomplete="new-password" aria-describedby="requisito-clave" placeholder="Mínimo 8 caracteres">
+                <button type="button" class="secondary" [attr.aria-pressed]="mostrarContrasena()"
+                        aria-controls="clave-nuevo-usuario" (click)="mostrarContrasena.set(!mostrarContrasena())">
+                  {{ mostrarContrasena() ? 'Ocultar' : 'Mostrar' }}
+                </button>
+              </div>
+              <small id="requisito-clave" class="ayuda">Mínimo 8 caracteres y máximo 72 bytes.</small>
             </div>
           }
-          <label>Rol
-            <select name="rol" [(ngModel)]="datos.rol" required>
+          <label>Rol <span class="obligatorio" aria-hidden="true">*</span>
+            <select name="rol" [(ngModel)]="datos.rol" required aria-describedby="ayuda-rol">
               <option value="MEDICO">Médico ocupacional (MEDICO)</option>
               <option value="ADMIN">Administrador (ADMIN)</option>
             </select>
+            <small id="ayuda-rol" class="ayuda">
+              {{ datos.rol === 'ADMIN' ? 'Gestiona empresas, trabajadores y usuarios.' : 'Registra trabajadores y realiza evaluaciones.' }}
+            </small>
           </label>
-          <label>Estado
-            <select name="estado" [(ngModel)]="datos.estado">
+          <label>Estado <span class="obligatorio" aria-hidden="true">*</span>
+            <select name="estado" [(ngModel)]="datos.estado" required aria-describedby="ayuda-estado">
               <option [ngValue]="true">Activa</option>
               <option [ngValue]="false">Inactiva</option>
             </select>
+            <small id="ayuda-estado" class="ayuda">
+              {{ datos.estado ? 'La cuenta podrá iniciar sesión.' : 'La cuenta no podrá iniciar sesión hasta activarla.' }}
+            </small>
           </label>
         </div>
-      </fieldset>
-
-      <div class="actions">
+      </section>
+    </fieldset>
+    <div class="pie">
+      <span class="ayuda">* Campos obligatorios</span>
+      <div class="acciones">
+        <a class="cancelar" routerLink="/usuarios">Cancelar</a>
         <button class="primary" type="submit" [disabled]="ocupado() || !form.valid">{{ editando ? 'Guardar cambios' : 'Crear cuenta' }}</button>
-        <a class="text-button" routerLink="/usuarios">Cancelar</a>
       </div>
-    </form>
-  </section>
+    </div>
+  </form>
 } @else {
   @if (ocupado()) { <p class="muted" role="status">Cargando la cuenta…</p> }
   <a class="text-button" routerLink="/usuarios">Volver a usuarios</a>

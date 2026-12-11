@@ -1,0 +1,93 @@
+<header class="page-heading encabezado-directorio">
+  <div>
+    <h1>Empresas</h1>
+    <p class="muted">{{ empresas().length }} {{ empresas().length === 1 ? 'empresa registrada' : 'empresas registradas' }}</p>
+  </div>
+  <a class="primary enlace-boton registrar" routerLink="/empresas/nueva">
+    <span class="icono-mas" aria-hidden="true">+</span> Crear empresa
+  </a>
+</header>
+
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (aviso()) { <p class="notice success" role="status">{{ aviso() }}</p> }
+
+<section class="directorio" aria-label="Empresas registradas">
+  <div class="barra-filtros" role="group" aria-label="Filtros de empresas">
+    <div class="busqueda-directorio">
+      <span class="icono-buscar" aria-hidden="true"></span>
+      <input #busqueda type="search" aria-label="Buscar empresa" [ngModel]="termino()"
+             (ngModelChange)="termino.set($event); pagina.set(1)" placeholder="Buscar por razón social, RUC o sector">
+    </div>
+    <select aria-label="Estado" [ngModel]="estado()" (ngModelChange)="estado.set($event); pagina.set(1)">
+      <option value="">Todos los estados</option>
+      <option value="activa">Activas</option>
+      <option value="inactiva">Inactivas</option>
+    </select>
+    @if (termino() || estado()) {
+      <button type="button" class="text-button limpiar" (click)="limpiarFiltros(busqueda)">Limpiar filtros</button>
+    }
+  </div>
+
+  @if (filas().length) {
+    <div class="table-wrap">
+      <table aria-label="Empresas registradas">
+        <thead><tr><th scope="col">Razón social</th><th scope="col">RUC</th><th scope="col">Sector</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+        <tbody>
+          @for (empresa of filas(); track empresa.idEmpresa) {
+            <tr>
+              <th scope="row">
+                <div class="identificacion">
+                  <span class="iniciales" aria-hidden="true">{{ iniciales(empresa.razonSocial) }}</span>
+                  <span>{{ empresa.razonSocial }}</span>
+                </div>
+              </th>
+              <td class="documento">{{ empresa.ruc }}</td>
+              <td>{{ empresa.sector || 'Sin registro' }}</td>
+              <td><span class="estado" [class.inactivo]="!empresa.estado">{{ empresa.estado ? 'Activa' : 'Inactiva' }}</span></td>
+              <td>
+                <div class="acciones-fila">
+                  <a class="text-button" [routerLink]="['/empresas', empresa.idEmpresa, 'editar']"
+                     [attr.aria-label]="'Editar ' + empresa.razonSocial">Editar</a>
+                  <button type="button" class="text-button destructive" [disabled]="ocupado()"
+                          [attr.aria-label]="'Eliminar ' + empresa.razonSocial"
+                          (click)="confirmarEliminacion(empresa, confirmacion)">Eliminar</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="paginacion" role="group" aria-label="Paginación de empresas">
+      <p class="muted rango" aria-live="polite">{{ inicio() + 1 }}–{{ inicio() + filas().length }} de {{ empresasFiltradas().length }}</p>
+      <div class="controles-pagina">
+        <select aria-label="Filas por página" [ngModel]="porPagina()" (ngModelChange)="porPagina.set($event); pagina.set(1)">
+          <option [ngValue]="5">5 por página</option><option [ngValue]="10">10 por página</option>
+          <option [ngValue]="20">20 por página</option><option [ngValue]="50">50 por página</option>
+        </select>
+        <button type="button" class="boton-pagina" aria-label="Página anterior" [disabled]="pagina() === 1" (click)="pagina.set(pagina() - 1)">
+          <span class="flecha anterior" aria-hidden="true"></span> Ant.
+        </button>
+        <button type="button" class="boton-pagina" aria-label="Página siguiente" [disabled]="pagina() === ultimaPagina()" (click)="pagina.set(pagina() + 1)">
+          Sig. <span class="flecha" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  } @else if (ocupado()) {
+    <p class="estado-directorio muted" role="status">Cargando empresas…</p>
+  } @else if (!error()) {
+    <p class="estado-directorio muted" role="status">{{ empresas().length ? 'No se encontraron empresas con esos filtros.' : 'No hay empresas registradas.' }}</p>
+  }
+</section>
+
+<dialog #confirmacion aria-labelledby="confirmar-eliminacion" (close)="seleccionado.set(null)"
+        (cancel)="ocupado() && $event.preventDefault()">
+  <h2 id="confirmar-eliminacion">Eliminar empresa</h2>
+  @if (seleccionado(); as empresa) {
+    <p>¿Eliminar la empresa <strong>{{ empresa.razonSocial }}</strong>? Esta acción es permanente.</p>
+  }
+  <div class="actions">
+    <button type="button" class="secondary" autofocus [disabled]="ocupado()" (click)="confirmacion.close()">Cancelar</button>
+    <button type="button" class="danger" [disabled]="ocupado()" (click)="eliminar(confirmacion)">Confirmar eliminación</button>
+  </div>
+</dialog>

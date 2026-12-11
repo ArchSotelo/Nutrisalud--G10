@@ -1,0 +1,88 @@
+<header class="page-heading encabezado">
+  <a class="volver" routerLink="/trabajadores">‹ <span>Trabajadores</span></a>
+  <h1>{{ editando ? 'Editar trabajador' : 'Registrar trabajador' }}</h1>
+  <p>{{ editando ? 'Actualiza la información del trabajador.' : 'Completa la información para agregar un trabajador.' }}</p>
+</header>
+
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+
+@if (listo()) {
+  <form class="formulario" #form="ngForm" (ngSubmit)="guardar(form)">
+    <fieldset [disabled]="ocupado()">
+      <section class="bloque" aria-labelledby="identificacion">
+        <h2 id="identificacion">Identificación</h2>
+        <p class="ayuda">Los campos con * son obligatorios.</p>
+        <div class="campos">
+          <label>Nombres <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="nombres" [(ngModel)]="datos.nombres" required maxlength="100" autocomplete="given-name" placeholder="Ej. Ana">
+          </label>
+          <label>Apellidos <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="apellidos" [(ngModel)]="datos.apellidos" required maxlength="100" autocomplete="family-name" placeholder="Ej. Torres">
+          </label>
+          <label>Tipo de documento <span class="obligatorio" aria-hidden="true">*</span>
+            <select name="tipoDocumento" [(ngModel)]="datos.tipoDocumento" required>
+              <option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PASAPORTE">Pasaporte</option>
+            </select>
+          </label>
+          <label>Número de documento <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="nroDocumento" #documento="ngModel" [(ngModel)]="datos.nroDocumento" required maxlength="20"
+                   [pattern]="datos.tipoDocumento === 'DNI' ? '[0-9]{8}' : '[ -~]{1,20}'"
+                   [attr.inputmode]="datos.tipoDocumento === 'DNI' ? 'numeric' : 'text'"
+                   aria-describedby="ayuda-documento" placeholder="Ingresa el número">
+            <small id="ayuda-documento" class="ayuda">
+              {{ datos.tipoDocumento === 'DNI' ? 'El DNI debe contener 8 dígitos.' : 'Ingresa el número completo del documento.' }}
+            </small>
+            @if (documento.invalid && documento.touched) {
+              <small class="error-campo" role="alert">Revisa el número de documento.</small>
+            }
+          </label>
+        </div>
+      </section>
+      <section class="bloque" aria-labelledby="empresa-contacto">
+        <h2 id="empresa-contacto">Empresa y contacto</h2>
+        <div class="campos">
+          <label>Empresa <span class="obligatorio" aria-hidden="true">*</span>
+            <select name="idEmpresa" [(ngModel)]="datos.idEmpresa" required
+                    [disabled]="cargandoEmpresas() || !empresasDisponibles().length">
+              <option [ngValue]="null">{{ cargandoEmpresas() ? 'Cargando empresas…' : 'Selecciona una empresa' }}</option>
+              @for (empresa of empresasDisponibles(); track empresa.idEmpresa) {
+                <option [ngValue]="empresa.idEmpresa">{{ empresa.razonSocial }} · RUC {{ empresa.ruc }}{{ empresa.estado ? '' : ' (empresa actual, inactiva)' }}</option>
+              }
+            </select>
+          </label>
+          <label>Correo electrónico <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="correo" [(ngModel)]="datos.correo" type="email" maxlength="254" required email autocomplete="email" placeholder="nombre@ejemplo.com">
+          </label>
+        </div>
+        @if (errorEmpresas()) {
+          <div class="notice error" role="alert">
+            <p>No se pudo cargar el catálogo de empresas. {{ errorEmpresas() }}</p>
+            <button class="text-button" type="button" (click)="cargarEmpresas()">Reintentar</button>
+          </div>
+        } @else if (!cargandoEmpresas() && !empresasDisponibles().length) {
+          <p class="notice" role="status">Registra o activa una empresa para poder asociar trabajadores.</p>
+        }
+      </section>
+      <details class="adicionales" [open]="editando">
+        <summary>Datos adicionales <span class="ayuda">· Opcional</span></summary>
+        <div class="campos">
+          <label>Fecha de nacimiento <input name="fechaNacimiento" [(ngModel)]="datos.fechaNacimiento" type="date"></label>
+          <label>Sexo <input name="sexo" [(ngModel)]="datos.sexo" maxlength="30"></label>
+          <label>Cargo <input name="cargo" [(ngModel)]="datos.cargo" maxlength="100" placeholder="Ej. Analista"></label>
+        </div>
+      </details>
+    </fieldset>
+    <div class="pie">
+      <span class="ayuda">* Campos obligatorios</span>
+      <div class="acciones">
+        <a class="cancelar" routerLink="/trabajadores">Cancelar</a>
+        <button class="primary" type="submit" [disabled]="!form.valid || ocupado() || cargandoEmpresas() || !empresaValida()">
+          {{ editando ? 'Guardar cambios' : 'Registrar trabajador' }}
+        </button>
+      </div>
+    </div>
+  </form>
+} @else {
+  @if (ocupado()) { <p class="muted" role="status">Cargando trabajador…</p> }
+  <a class="text-button" routerLink="/trabajadores">Volver a trabajadores</a>
+}

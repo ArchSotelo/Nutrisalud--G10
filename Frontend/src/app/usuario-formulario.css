@@ -1,0 +1,3 @@
+.entrada-clave { display: flex; align-items: end; gap: 7px; }
+.entrada-clave input { min-width: 0; flex: 1; }
+.campo-clave small { display: block; margin-top: 4px; }

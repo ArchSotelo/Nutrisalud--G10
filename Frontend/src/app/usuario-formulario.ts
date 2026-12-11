@@ -7,7 +7,7 @@ import { Api, mensajeError, UsuarioAlta } from './api';
   selector: 'app-usuario-formulario',
   imports: [FormsModule, RouterLink],
   templateUrl: './usuario-formulario.html',
-  styles: [`.form-grid { width: 100%; align-items: start; }`]
+  styleUrls: ['./trabajador-formulario.css', './usuario-formulario.css']
 })
 export class UsuarioFormulario implements OnInit {
   private readonly api = inject(Api);
@@ -18,6 +18,7 @@ export class UsuarioFormulario implements OnInit {
   readonly listo = signal(!this.editando);
   readonly ocupado = signal(false);
   readonly error = signal('');
+  readonly mostrarContrasena = signal(false);
   datos: UsuarioAlta = {
     nombres: '', apellidos: '', correo: '', username: '', contrasena: '', rol: 'MEDICO', estado: true
   };

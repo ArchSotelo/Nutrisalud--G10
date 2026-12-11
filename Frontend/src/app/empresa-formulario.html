@@ -1,0 +1,67 @@
+<header class="page-heading encabezado">
+  <a class="volver" routerLink="/empresas">‹ <span>Empresas</span></a>
+  <h1>{{ editando ? 'Editar empresa' : 'Crear empresa' }}</h1>
+  <p>{{ editando ? 'Actualiza la información de la empresa.' : 'Registra la empresa para asociar a sus trabajadores.' }}</p>
+</header>
+
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+
+@if (listo()) {
+  <form class="formulario" #form="ngForm" (ngSubmit)="guardar(form)">
+    <fieldset [disabled]="ocupado()">
+      <section class="bloque" aria-labelledby="identificacion-empresa">
+        <h2 id="identificacion-empresa">Identificación de la empresa</h2>
+        <p class="ayuda">Los campos con * son obligatorios.</p>
+        <div class="campos">
+          <label>Razón social <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="razonSocial" [(ngModel)]="datos.razonSocial" required maxlength="150"
+                   autocomplete="organization" placeholder="Ej. Empresa Alfa SAC">
+          </label>
+          <label>RUC <span class="obligatorio" aria-hidden="true">*</span>
+            <input name="ruc" #ruc="ngModel" [(ngModel)]="datos.ruc" required maxlength="11"
+                   pattern="[0-9]{11}" inputmode="numeric" aria-describedby="ruc-ayuda" placeholder="Ingresa los 11 dígitos">
+            <small id="ruc-ayuda" class="ayuda">El RUC debe contener 11 dígitos numéricos.</small>
+            @if (ruc.invalid && ruc.touched) {
+              <small class="error-campo" role="alert">Ingresa exactamente 11 dígitos numéricos.</small>
+            }
+          </label>
+          <label>Sector <span class="ayuda">· Opcional</span>
+            <input name="sector" [(ngModel)]="datos.sector" maxlength="100" placeholder="Ej. Servicios">
+          </label>
+          <label>Estado <span class="obligatorio" aria-hidden="true">*</span>
+            <select name="estado" [(ngModel)]="datos.estado" required>
+              <option [ngValue]="true">Activa</option>
+              <option [ngValue]="false">Inactiva</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      <section class="bloque" aria-labelledby="contacto-empresa">
+        <h2 id="contacto-empresa">Contacto</h2>
+        <p class="ayuda">Datos opcionales.</p>
+        <div class="campos">
+          <label>Dirección
+            <input name="direccion" [(ngModel)]="datos.direccion" maxlength="250"
+                   autocomplete="street-address" placeholder="Ej. Av. Principal 123">
+          </label>
+          <label>Teléfono
+            <input name="telefono" [(ngModel)]="datos.telefono" type="tel" maxlength="25"
+                   autocomplete="tel" placeholder="Ej. 01 555 1234">
+          </label>
+        </div>
+      </section>
+    </fieldset>
+    <div class="pie">
+      <span class="ayuda">* Campos obligatorios</span>
+      <div class="acciones">
+        <a class="cancelar" routerLink="/empresas">Cancelar</a>
+        <button class="primary" type="submit" [disabled]="ocupado() || !form.valid">
+          {{ editando ? 'Guardar cambios' : 'Crear empresa' }}
+        </button>
+      </div>
+    </div>
+  </form>
+} @else {
+  @if (ocupado()) { <p class="muted" role="status">Cargando empresa…</p> }
+  <a class="text-button" routerLink="/empresas">Volver a empresas</a>
+}

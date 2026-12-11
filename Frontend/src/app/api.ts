@@ -38,7 +38,19 @@ export interface Empresa {
   idEmpresa: number;
   razonSocial: string;
   ruc: string;
+  estado: boolean;
 }
+
+export interface DatosEmpresa {
+  razonSocial: string;
+  ruc: string;
+  sector: string | null;
+  direccion: string | null;
+  telefono: string | null;
+  estado: boolean;
+}
+
+export interface EmpresaDetalle extends Empresa, DatosEmpresa {}
 
 export interface DatosTrabajador {
   idEmpresa: number | null;
@@ -154,6 +166,29 @@ export class Api {
     return firstValueFrom(this.http.get<Empresa[]>('/api/empresas'));
   }
 
+  listarGestionEmpresas() {
+    return firstValueFrom(this.http.get<EmpresaDetalle[]>('/api/empresas/gestion'));
+  }
+
+  consultarEmpresa(id: number) {
+    return firstValueFrom(this.http.get<EmpresaDetalle>('/api/empresas/' + id));
+  }
+
+  async crearEmpresa(datos: DatosEmpresa) {
+    await this.csrf();
+    return firstValueFrom(this.http.post<EmpresaDetalle>('/api/empresas', datos));
+  }
+
+  async editarEmpresa(id: number, datos: DatosEmpresa) {
+    await this.csrf();
+    return firstValueFrom(this.http.put<EmpresaDetalle>('/api/empresas/' + id, datos));
+  }
+
+  async eliminarEmpresa(id: number) {
+    await this.csrf();
+    await firstValueFrom(this.http.delete<void>('/api/empresas/' + id));
+  }
+
   listarUsuarios() {
     return firstValueFrom(this.http.get<Usuario[]>('/api/usuarios'));
   }
@@ -179,12 +214,6 @@ export class Api {
 
   listarTrabajadores() {
     return firstValueFrom(this.http.get<Trabajador[]>('/api/trabajadores'));
-  }
-
-  buscarTrabajadores(criterio: 'nroDocumento' | 'apellido', termino: string) {
-    return firstValueFrom(this.http.get<{ trabajadores: Trabajador[]; mensaje?: string }>(
-      '/api/trabajadores/buscar', { params: { [criterio]: termino } }
-    ));
   }
 
   consultarTrabajador(id: number) {

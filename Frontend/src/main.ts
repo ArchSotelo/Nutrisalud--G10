@@ -6,8 +6,11 @@ import { tap } from 'rxjs';
 import { Api } from './app/api';
 import { App, Inicio, Asistente } from './app/app';
 import { Trabajadores } from './app/trabajadores';
+import { TrabajadorFormulario } from './app/trabajador-formulario';
 import { Evaluaciones } from './app/evaluaciones';
 import { Historial } from './app/historial';
+import { Empresas } from './app/empresas';
+import { EmpresaFormulario } from './app/empresa-formulario';
 import { Usuarios } from './app/usuarios';
 import { UsuarioFormulario } from './app/usuario-formulario';
 
@@ -24,7 +27,12 @@ const rutas: Routes = [
         ? router.createUrlTree(['/trabajadores']) : true;
     }],
     children: [
+      { path: 'trabajadores/nuevo', component: TrabajadorFormulario, title: 'Registrar trabajador · NutriSalud' },
+      { path: 'trabajadores/:id/editar', component: TrabajadorFormulario, data: { rol: 'ADMIN' }, title: 'Editar trabajador · NutriSalud' },
       { path: 'trabajadores', component: Trabajadores, title: 'Trabajadores · NutriSalud' },
+      { path: 'empresas/nueva', component: EmpresaFormulario, data: { rol: 'ADMIN' }, title: 'Crear empresa · NutriSalud' },
+      { path: 'empresas/:id/editar', component: EmpresaFormulario, data: { rol: 'ADMIN' }, title: 'Editar empresa · NutriSalud' },
+      { path: 'empresas', component: Empresas, data: { rol: 'ADMIN' }, title: 'Empresas · NutriSalud' },
       { path: 'usuarios/nuevo', component: UsuarioFormulario, data: { rol: 'ADMIN' }, title: 'Crear usuario · NutriSalud' },
       { path: 'usuarios/:id/editar', component: UsuarioFormulario, data: { rol: 'ADMIN' }, title: 'Editar usuario · NutriSalud' },
       { path: 'usuarios', component: Usuarios, data: { rol: 'ADMIN' }, title: 'Usuarios · NutriSalud' },
