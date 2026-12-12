@@ -24,11 +24,12 @@ import { Api, mensajeError } from './api';
         <aside class="sidebar">
           <p>Espacio de trabajo</p>
           <nav aria-label="Navegación principal">
+            @if (sesion.rol === 'ADMIN') {
             <a routerLink="/trabajadores" routerLinkActive="active" ariaCurrentWhenActive="page">
               <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#trabajadores"/></svg>
               <span>Trabajadores</span>
             </a>
-            @if (sesion.rol === 'ADMIN') {
+
               <a routerLink="/empresas" routerLinkActive="active" ariaCurrentWhenActive="page">
                 <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#empresas"/></svg>
                 <span>Empresas</span>
@@ -38,6 +39,11 @@ import { Api, mensajeError } from './api';
                 <span>Usuarios</span>
               </a>
             } @else if (sesion.rol === 'MEDICO') {
+              <a routerLink="/historial" routerLinkActive="active" ariaCurrentWhenActive="page">
+                <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#historial"/></svg>
+                <span>Dashboard e historial</span>
+              </a>
+
               <a routerLink="/imc" routerLinkActive="active" ariaCurrentWhenActive="page">
                 <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#imc"/></svg>
                 <span>Evaluación IMC</span>
@@ -46,10 +52,10 @@ import { Api, mensajeError } from './api';
                 <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#salto"/></svg>
                 <span>Salto vertical</span>
               </a>
-              <a routerLink="/historial" routerLinkActive="active" ariaCurrentWhenActive="page">
-                <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#historial"/></svg>
-                <span>Dashboard e historial</span>
-              </a>
+            <a routerLink="/trabajadores" routerLinkActive="active" ariaCurrentWhenActive="page">
+              <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#trabajadores"/></svg>
+              <span>Trabajadores</span>
+            </a>
               <a routerLink="/asistente" routerLinkActive="active" ariaCurrentWhenActive="page">
                 <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#asistente"/></svg>
                 <span>Asistente virtual</span>

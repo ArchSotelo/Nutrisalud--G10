@@ -1,0 +1,7 @@
+.salto-resultados { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1rem; }
+.salto-resultados dd { color: #116a53; font-size: 2rem; line-height: 1.2; }
+.salto-resultados dd small { font-size: .9rem; font-weight: 500; }
+.tendencia-barra.actual { background: #187b5c; }
+@media (max-width: 520px) { .salto-resultados { grid-template-columns: 1fr; } }
+
+.boton-pdf { margin-right: 12px; }

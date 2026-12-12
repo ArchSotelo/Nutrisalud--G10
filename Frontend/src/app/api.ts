@@ -238,6 +238,10 @@ export class Api {
     return firstValueFrom(this.http.post<Imc>('/api/evaluaciones-imc', datos));
   }
 
+  listarImcRecientes() {
+    return firstValueFrom(this.http.get<Imc[]>('/api/evaluaciones-imc/recientes'));
+  }
+
   consultarImc(id: number) {
     return firstValueFrom(this.http.get<Imc>('/api/evaluaciones-imc/' + id));
   }
@@ -251,6 +255,10 @@ export class Api {
   }) {
     await this.csrf();
     return firstValueFrom(this.http.post<Salto>('/api/evaluaciones-salto-vertical', datos));
+  }
+
+  listarSaltosRecientes() {
+    return firstValueFrom(this.http.get<Salto[]>('/api/evaluaciones-salto-vertical/recientes'));
   }
 
   consultarSalto(id: number) {

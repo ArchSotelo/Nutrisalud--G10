@@ -1,0 +1,59 @@
+.distribucion { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr); gap: 16px; }
+.distribucion .panel { margin: 0; }
+.formulario fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 14px; }
+.medidas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ayuda { color: var(--muted); font-size: .82rem; font-weight: 400; }
+.estimacion { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; background: var(--mint); border-radius: 8px; padding: 10px 12px; font-size: .9rem; color: var(--brand-hover); }
+.botones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.boton-claro { min-height: 44px; padding: 9px 14px; border: 1px solid var(--field-border); border-radius: 8px; color: var(--brand); background: var(--white); }
+.resultado-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.clasificacion { display: inline-flex; padding: 3px 9px; border-radius: 999px; background: var(--mint); color: var(--brand-hover); font-size: .8rem; font-weight: 650; }
+.valor { color: var(--brand); font-weight: 700; font-size: clamp(2.3rem, 4vw, 3.2rem); line-height: 1.2; margin-top: 12px; }
+.valor span { font-size: .9rem; font-weight: 400; color: var(--muted); }
+.guardada { margin-top: 8px; color: var(--muted); font-size: .82rem; }
+.escala-imc { margin-top: 18px; }
+.escala-barra { position: relative; height: 8px; border-radius: 999px; background: linear-gradient(to right, #5a9fd4 0% 10.42%, #27866e 10.42% 37.5%, #e4a924 37.5% 58.33%, #d25249 58.33% 100%); }
+.escala-marcador { position: absolute; top: -4px; width: 3px; height: 16px; transform: translateX(-50%); border-radius: 2px; background: var(--ink); }
+.escala-etiquetas { display: flex; justify-content: space-between; gap: 4px; margin-top: 5px; color: var(--muted); font-size: .7rem; }
+.tendencia { margin: 18px 0; }
+.tendencia h3 { margin: 0 0 8px; font-size: .95rem; }
+.tendencia-barras { display: flex; gap: 8px; align-items: end; height: 105px; }
+.tendencia-columna { display: flex; flex: 1; min-width: 0; height: 100%; align-items: center; justify-content: end; flex-direction: column; gap: 3px; }
+.tendencia-barra { display: block; width: min(100%, 38px); max-height: 55px; background: var(--brand); border-radius: 5px 5px 0 0; }
+.detalles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 18px 0; }
+.detalles div { min-width: 0; padding: 10px; background: var(--canvas); border-radius: 9px; overflow-wrap: anywhere; }
+.detalles dd { font-weight: 650; }
+.observacion { margin-bottom: 12px; overflow-wrap: anywhere; }
+.enlace-historial { display: inline-block; }
+.resultado-vacio { margin-top: 16px; padding: 16px; background: var(--canvas); border-radius: 9px; }
+.recientes { margin-top: 16px; }
+.recientes-cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.recientes-cabecera h2 { margin: 0; }
+.recientes-cabecera input { width: min(300px, 100%); }
+table { min-width: 720px; }
+tbody th { background: transparent; color: var(--ink); font-size: .93rem; white-space: normal; }
+.consulta-id { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 4px; }
+.consulta-id label { width: min(380px, 100%); }
+.consulta-ayuda { margin-bottom: 14px; }
+.sin-resultados { padding: 10px 0; }
+@media(max-width: 800px) { .distribucion { grid-template-columns: minmax(0, 1fr); } }
+@media(max-width: 440px) { .medidas, .detalles { grid-template-columns: minmax(0, 1fr); } .recientes-cabecera input { width: 100%; } }
+.filtros-recientes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.categorias { display: flex; flex-wrap: wrap; gap: 7px; }
+.categorias button, .boton-periodo { min-height: 38px; padding: 7px 13px; border: 1px solid var(--field-border); border-radius: 999px; background: var(--white); color: var(--ink); font-size: .84rem; }
+.categorias button.activo, .boton-periodo.activo { background: var(--rail); border-color: var(--rail); color: white; }
+.boton-periodo { border-radius: 8px; }
+.fecha-grupo th { padding: 7px 12px; background: var(--canvas); color: var(--muted); font-size: .8rem; }
+.trabajador-reciente { display: flex; align-items: center; gap: 10px; }
+.avatar-reciente { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 50%; background: var(--mint); color: var(--brand); font-size: .75rem; text-transform: uppercase; }
+.documento-reciente { display: block; color: var(--muted); font-size: .78rem; font-weight: 400; }
+.clasificacion-bajo { background: #e5f1fa; color: #245d87; }
+.clasificacion-sobrepeso { background: #fff1cb; color: #765620; }
+.clasificacion-obesidad { background: var(--red-bg); color: var(--red); }
+.pie-recientes { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+.controles-pagina { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.controles-pagina label { display: flex; align-items: center; gap: 8px; }
+.controles-pagina select { width: auto; }
+
+.boton-pdf { margin-right: 12px; }

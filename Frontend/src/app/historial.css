@@ -1,0 +1,29 @@
+.dashboard-metricas { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:16px 0; }
+.dashboard-metricas .panel,.dashboard-graficos .panel { margin:0; }
+.metric small { font-size:.8rem; font-weight:400; color:var(--muted); }
+.insignia { display:inline-block; border-radius:20px; background:var(--mint); color:var(--brand); padding:3px 9px; font-size:.8rem; width:fit-content; }
+.dashboard-graficos { display:grid; grid-template-columns:2fr 1fr; gap:14px; margin-bottom:16px; }
+.grafico-barras { height:180px; display:flex; align-items:end; gap:12px; padding-top:20px; }
+.columna-imc { flex:1; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:end; gap:4px; font-size:.75rem; color:var(--muted); }
+.columna-imc div { background:var(--brand); max-height:120px; width:min(32px,80%); border-radius:4px 4px 0 0; min-height:2px; }
+.categoria { margin-top:16px; font-size:.85rem; }.categoria > div:first-child { display:flex; justify-content:space-between; gap:10px; }.pista { height:7px; background:var(--canvas); border-radius:9px; margin-top:6px; }.pista span { display:block; height:100%; background:var(--brand); border-radius:9px; }
+.paginacion { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-top:16px; color:var(--muted); font-size:.85rem; }
+@media(max-width:900px) { .dashboard-metricas {grid-template-columns:repeat(2,minmax(0,1fr));} .dashboard-graficos {grid-template-columns:1fr;} }
+@media(max-width:480px) { .dashboard-metricas {grid-template-columns:1fr;} }
+
+.grafico-linea { display:block; width:100%; height:auto; max-height:260px; overflow:visible; }
+.grafico-linea text { fill:#617c73; font-size:10px; }
+.leyenda-imc { display:flex; align-items:center; justify-content:flex-end; gap:6px; color:var(--muted); font-size:.75rem; }
+.leyenda-imc span { width:10px; height:10px; background:#e1f3e9; border-radius:2px; }
+.ayuda-grafico { color:var(--muted); font-size:.78rem; }
+
+.modal-evaluacion { width:min(640px, calc(100% - 32px)); max-height:calc(100vh - 32px); overflow:auto; border:1px solid var(--field-border); border-radius:14px; padding:24px; color:var(--ink); background:var(--white); }
+.modal-evaluacion::backdrop { background:rgba(16,42,36,.55); }
+.modal-evaluacion .section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+.modal-evaluacion .observaciones { margin-top:16px; overflow-wrap:anywhere; }
+.acciones-modal { display:flex; justify-content:flex-end; margin-top:20px; }
+
+.pista span.bajo-peso { background:#5a9fd4; }
+.pista span.normal { background:#2fa36b; }
+.pista span.sobrepeso { background:#f3b51c; }
+.pista span.obesidad { background:#e54f49; }

@@ -1,0 +1,165 @@
+<header class="page-heading">
+  <h1>Evaluación del IMC</h1>
+  <p>Registra peso y talla para obtener una vista previa del IMC.</p>
+</header>
+
+@if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+@if (aviso()) { <p class="notice success" role="status">{{ aviso() }}</p> }
+
+<div class="distribucion">
+  <section class="panel formulario" aria-labelledby="titulo-evaluacion">
+    <h2 id="titulo-evaluacion">Nueva evaluación</h2>
+    <form #evaluacion="ngForm" (ngSubmit)="guardar(evaluacion)">
+      <fieldset [disabled]="ocupado()">
+        <label>Trabajador
+          <select name="idTrabajador" [(ngModel)]="idTrabajador" (ngModelChange)="actualizarPrevia(evaluacion)" required>
+            <option [ngValue]="null">Selecciona un trabajador</option>
+            @for (persona of trabajadores(); track persona.idTrabajador) {
+              <option [ngValue]="persona.idTrabajador">{{ persona.nombres }} {{ persona.apellidos }} · {{ persona.tipoDocumento }} {{ persona.nroDocumento }}</option>
+            }
+          </select>
+        </label>
+        <div class="medidas">
+          <label>Peso (kg)
+            <input name="peso" [(ngModel)]="peso" (ngModelChange)="actualizarPrevia(evaluacion)" type="number" min="30" max="300" step="0.01" required placeholder="Ej. 70.00">
+          </label>
+          <label>Talla (m)
+            <input name="talla" [(ngModel)]="talla" (ngModelChange)="actualizarPrevia(evaluacion)" type="number" min="1" max="2.5" step="0.01" required placeholder="Ej. 1.75">
+          </label>
+        </div>
+        <p class="ayuda">Peso de 30 a 300 kg · Talla de 1,00 a 2,50 m · Máximo dos decimales.</p>
+        <div class="estimacion" aria-live="polite">
+          <span>IMC estimado</span>
+          @if (previa(); as valor) { <strong>{{ valor.valor | number:'1.2-2' }} · {{ clasificaciones[valor.clasificacion] }}</strong> }
+          @else { <span>Completa las medidas</span> }
+        </div>
+        <label>Observaciones <span class="ayuda">(opcional)</span>
+          <textarea name="observaciones" [(ngModel)]="observaciones" rows="3" maxlength="1000" placeholder="Añade información relevante"></textarea>
+        </label>
+        <div class="botones">
+          <button type="button" class="boton-claro" (click)="limpiar(evaluacion)">Limpiar</button>
+          <button type="submit" class="primary" [disabled]="!evaluacion.valid || !previa() || ocupado()">Guardar evaluación</button>
+        </div>
+      </fieldset>
+    </form>
+  </section>
+
+  <section class="panel resultado" aria-labelledby="titulo-resultado">
+    <h2 id="titulo-resultado">Resultado</h2>
+    @if (resultado(); as fila) {
+      <div class="resultado-cabecera">
+        <p class="ayuda">{{ fila.trabajador.nombres }} {{ fila.trabajador.apellidos }} · {{ fila.fechaEvaluacion | date:'dd/MM/yyyy HH:mm':'-0500' }}</p>
+        <span class="clasificacion">{{ clasificaciones[fila.clasificacion] }}</span>
+      </div>
+      <p class="valor">{{ fila.imc | number:'1.2-2' }} <span>kg/m²</span></p>
+      <p class="guardada">Evaluación guardada · ID {{ fila.idImc }}</p>
+      <div class="escala-imc">
+        <div class="escala-barra" aria-hidden="true">
+          <span class="escala-marcador" [style.left.%]="posicionImc(fila.imc)"></span>
+        </div>
+        <div class="escala-etiquetas"><span>Bajo peso</span><span>Normal</span><span>Sobrepeso</span><span>Obesidad</span></div>
+      </div>
+      <dl class="detalles">
+        <div><dt>Peso</dt><dd>{{ fila.pesoKg | number:'1.2-2' }} kg</dd></div>
+        <div><dt>Talla</dt><dd>{{ fila.tallaM | number:'1.2-2' }} m</dd></div>
+        <div><dt>Variación respecto a la evaluación anterior</dt>
+          <dd>@if (anterior(); as previa) { {{ fila.imc - previa.imc | number:'1.2-2' }} kg/m² } @else { — }</dd>
+        </div>
+      </dl>
+      @if (tendencia().length > 1) {
+        <div class="tendencia">
+          <h3>Tendencia del IMC</h3>
+          <div class="tendencia-barras" aria-label="Resultados de IMC en orden cronológico">
+            @for (registro of tendencia(); track registro.idImc) {
+              <div class="tendencia-columna">
+                <span class="ayuda">{{ registro.imc | number:'1.2-2' }}</span>
+                <span class="tendencia-barra" [style.height.%]="100 * registro.imc / escalaTendencia()"></span>
+                <span class="ayuda">{{ registro.fechaEvaluacion | date:'dd/MM':'-0500' }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      }
+      @if (fila.observaciones) { <p class="observacion">{{ fila.observaciones }}</p> }
+      @if (errorHistorial()) { <p class="notice error" role="status">No se pudo cargar el historial. {{ errorHistorial() }}</p> }
+      <button type="button" class="boton-claro boton-pdf" (click)="abrirPdf(fila)">Abrir resultado en PDF</button>
+      <a class="text-button enlace-historial" [routerLink]="['/historial']" [queryParams]="{ trabajador: fila.idTrabajador }">Ver historial del trabajador</a>
+    } @else {
+      <div class="resultado-vacio"><p>El resultado guardado aparecerá aquí.</p><p class="ayuda">Completa los datos o selecciona una evaluación reciente.</p></div>
+    }
+  </section>
+</div>
+
+<section class="panel recientes" aria-labelledby="titulo-recientes">
+  <div class="recientes-cabecera">
+    <div><h2 id="titulo-recientes">Evaluaciones recientes</h2><p class="ayuda">Últimas 20 evaluaciones de IMC.</p></div>
+  </div>
+  <div class="filtros-recientes">
+    <div class="categorias" role="group" aria-label="Filtrar por clasificación">
+      <button type="button" [class.activo]="categoria() === ''" [attr.aria-pressed]="categoria() === ''" (click)="cambiarCategoria('')">Todos</button>
+      <button type="button" [class.activo]="categoria() === 'BAJO_PESO'" [attr.aria-pressed]="categoria() === 'BAJO_PESO'" (click)="cambiarCategoria('BAJO_PESO')">Bajo peso</button>
+      <button type="button" [class.activo]="categoria() === 'NORMAL'" [attr.aria-pressed]="categoria() === 'NORMAL'" (click)="cambiarCategoria('NORMAL')">Normal</button>
+      <button type="button" [class.activo]="categoria() === 'SOBREPESO'" [attr.aria-pressed]="categoria() === 'SOBREPESO'" (click)="cambiarCategoria('SOBREPESO')">Sobrepeso</button>
+      <button type="button" [class.activo]="categoria() === 'OBESIDAD'" [attr.aria-pressed]="categoria() === 'OBESIDAD'" (click)="cambiarCategoria('OBESIDAD')">Obesidad</button>
+    </div>
+    <button type="button" class="boton-periodo" [class.activo]="ultimos30Dias()" [attr.aria-pressed]="ultimos30Dias()" (click)="cambiarPeriodo()">Últimos 30 días</button>
+  </div>
+  <form class="consulta-id" (ngSubmit)="buscar()">
+    <label>Buscar evaluación
+      <input name="busqueda" type="search" aria-label="Buscar por nombre, DNI o número de evaluación"
+             placeholder="Nombre, DNI o N.º de evaluación" [ngModel]="filtro()" (ngModelChange)="cambiarBusqueda($event)">
+    </label>
+    <button type="submit" class="boton-claro" [disabled]="buscando() || !filtro().trim()">Buscar</button>
+  </form>
+  <p class="ayuda consulta-ayuda">La búsqueda filtra las últimas 20 evaluaciones. Para consultar un ID anterior, ingresa el número y pulsa Buscar.</p>
+  @if (errorBusqueda()) { <p class="notice error" role="alert">{{ errorBusqueda() }}</p> }
+  @if (errorRecientes()) {
+    <div class="notice error" role="alert">No se pudieron cargar las evaluaciones. {{ errorRecientes() }}
+      <button type="button" class="text-button" (click)="cargarRecientes()">Reintentar</button>
+    </div>
+  } @else if (lista().length) {
+    <div class="table-wrap">
+      <table aria-label="Evaluaciones recientes">
+        <thead><tr><th scope="col">Trabajador</th><th scope="col">Hora</th><th scope="col">IMC</th><th scope="col">Clasificación</th><th scope="col">Acción</th></tr></thead>
+        <tbody>
+          @for (grupo of grupos(); track grupo.fecha) {
+            <tr class="fecha-grupo"><th colspan="5" scope="rowgroup">{{ grupo.evaluaciones[0].fechaEvaluacion | date:'dd/MM/yyyy':'-0500' }}</th></tr>
+            @for (fila of grupo.evaluaciones; track fila.idImc) {
+              <tr>
+                <th scope="row">
+                  <div class="trabajador-reciente">
+                    <span class="avatar-reciente" aria-hidden="true">{{ fila.trabajador.nombres.slice(0, 1) }}{{ fila.trabajador.apellidos.slice(0, 1) }}</span>
+                    <span>{{ fila.trabajador.nombres }} {{ fila.trabajador.apellidos }}<span class="documento-reciente">{{ documento(fila.idTrabajador) }} · Evaluación {{ fila.idImc }}</span></span>
+                  </div>
+                </th>
+                <td>{{ fila.fechaEvaluacion | date:'HH:mm':'-0500' }}</td>
+                <td>{{ fila.imc | number:'1.2-2' }}</td>
+                <td><span class="clasificacion" [class.clasificacion-bajo]="fila.clasificacion === 'BAJO_PESO'"
+                          [class.clasificacion-sobrepeso]="fila.clasificacion === 'SOBREPESO'"
+                          [class.clasificacion-obesidad]="fila.clasificacion === 'OBESIDAD'">{{ clasificaciones[fila.clasificacion] }}</span></td>
+                <td><button type="button" class="text-button" [disabled]="ocupado()" [attr.aria-label]="'Ver evaluación ' + fila.idImc" (click)="ver(fila)">Ver resultado ›</button> <button type="button" class="text-button" [attr.aria-label]="'Abrir PDF de la evaluación ' + fila.idImc" (click)="abrirPdf(fila)">Abrir PDF</button></td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pie-recientes" role="group" aria-label="Paginación de evaluaciones">
+      <p class="ayuda" aria-live="polite">{{ inicioPagina() + 1 }}–{{ inicioPagina() + visibles().length }} de {{ lista().length }} evaluaciones</p>
+      <div class="controles-pagina">
+        <label>Filas por página
+          <select aria-label="Filas por página" [ngModel]="porPagina()" (ngModelChange)="porPagina.set($event); pagina.set(1)">
+            <option [ngValue]="6">6</option><option [ngValue]="10">10</option><option [ngValue]="20">20</option>
+          </select>
+        </label>
+        <button type="button" class="boton-claro" aria-label="Página anterior" [disabled]="paginaActual() === 1"
+                (click)="pagina.set(paginaActual() - 1)">Anterior</button>
+        <span class="ayuda">Página {{ paginaActual() }} de {{ ultimaPagina() }}</span>
+        <button type="button" class="boton-claro" aria-label="Página siguiente" [disabled]="paginaActual() === ultimaPagina()"
+                (click)="pagina.set(paginaActual() + 1)">Siguiente</button>
+      </div>
+    </div>
+  } @else {
+    <p class="ayuda sin-resultados">{{ filtro() || categoria() || ultimos30Dias() ? 'No se encontraron evaluaciones con esos filtros.' : 'Aún no hay evaluaciones de IMC registradas.' }}</p>
+  }
+</section>
