@@ -70,6 +70,24 @@ class EvaluacionImcMySqlTest {
         jdbc.update("DELETE FROM empresa WHERE ruc = ?", RUC);
     }
 
+    @Test
+    void listaEvaluacionesRecientesConLimiteYOrden() throws Exception {
+        for (int i = 0; i < 21; i++) {
+            jdbc.update("""
+                    INSERT INTO evaluacion_imc
+                        (id_trabajador, id_usuario, fecha_evaluacion, peso_kg, talla_m, imc, clasificacion)
+                    VALUES (?, ?, TIMESTAMPADD(MINUTE, ?, '2026-01-01 12:00:00'), 70, 1.75, 22.86, 'NORMAL')
+                    """, trabajador, medico, i);
+        }
+
+        ejecutar(get("/api/evaluaciones-imc/recientes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(20))
+                .andExpect(jsonPath("$[0].trabajador.nombres").value("Ana"))
+                .andExpect(jsonPath("$[0].fechaEvaluacion").value("2026-01-01T12:20:00Z"))
+                .andExpect(jsonPath("$[19].fechaEvaluacion").value("2026-01-01T12:01:00Z"));
+    }
+
     @ParameterizedTest
     @CsvSource({
             "73, 1.75, 23.84, NORMAL",

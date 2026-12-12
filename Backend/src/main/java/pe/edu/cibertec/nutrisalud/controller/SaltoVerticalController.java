@@ -22,6 +22,11 @@ public class SaltoVerticalController {
         this.servicio = servicio;
     }
 
+    @GetMapping("/recientes")
+    public List<SaltoVerticalResponseDTO> listarRecientes() {
+        return servicio.listarRecientes();
+    }
+
     @GetMapping("/{id}")
     public SaltoVerticalResponseDTO consultar(@PathVariable Long id) {
         return servicio.consultar(id);

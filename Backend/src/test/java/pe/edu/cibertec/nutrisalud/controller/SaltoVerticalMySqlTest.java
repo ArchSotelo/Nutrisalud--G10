@@ -73,6 +73,24 @@ class SaltoVerticalMySqlTest {
     }
 
     @Test
+    void listaLasVeintePruebasMasRecientes() throws Exception {
+        for (int i = 0; i < 22; i++) {
+            jdbc.update("""
+                    INSERT INTO evaluacion_salto_vertical
+                        (id_trabajador, id_usuario, fecha_evaluacion, masa_kg, alcance_pie_cm,
+                         alcance_salto_cm, altura_salto_cm, indicador_rendimiento)
+                    VALUES (?, ?, DATE_ADD('2099-01-01 00:00:00', INTERVAL ? SECOND), 70, 200, 240, 40, 3544)
+                    """, trabajador, medico, i);
+        }
+        ejecutar(get("/api/evaluaciones-salto-vertical/recientes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(20))
+                .andExpect(jsonPath("$[0].trabajador.nombres").value("Ana"))
+                .andExpect(jsonPath("$[0].fechaEvaluacion").value("2099-01-01T00:00:21Z"))
+                .andExpect(jsonPath("$[19].fechaEvaluacion").value("2099-01-01T00:00:02Z"));
+    }
+
+    @Test
     void guardaLasMedidasAsociadasConElTrabajador() throws Exception {
         ejecutar(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
                         .content(solicitud(trabajador, medico, "70", "200", "240")))

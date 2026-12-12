@@ -22,6 +22,11 @@ public class EvaluacionImcController {
         this.servicio = servicio;
     }
 
+    @GetMapping("/recientes")
+    public List<EvaluacionImcResponseDTO> listarRecientes() {
+        return servicio.listarRecientes();
+    }
+
     @GetMapping("/{id}")
     public EvaluacionImcResponseDTO consultar(@PathVariable Long id) {
         return servicio.consultar(id);

@@ -8,6 +8,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 import pe.edu.cibertec.nutrisalud.dto.SaltoVerticalRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.SaltoVerticalResponseDTO;
@@ -41,6 +42,11 @@ public class SaltoVerticalService {
         this.usuarios = usuarios;
         this.evaluaciones = evaluaciones;
         this.mapper = mapper;
+    }
+
+    @Transactional(readOnly = true)
+    public List<SaltoVerticalResponseDTO> listarRecientes() {
+        return evaluaciones.listarRecientes(PageRequest.of(0, 20)).stream().map(mapper::aRespuesta).toList();
     }
 
     @Transactional(readOnly = true)

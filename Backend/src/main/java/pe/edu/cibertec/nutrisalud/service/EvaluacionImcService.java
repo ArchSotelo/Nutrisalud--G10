@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,11 @@ public class EvaluacionImcService {
         this.usuarios = usuarios;
         this.evaluaciones = evaluaciones;
         this.mapper = mapper;
+    }
+
+    @Transactional(readOnly = true)
+    public List<EvaluacionImcResponseDTO> listarRecientes() {
+        return evaluaciones.listarRecientes(PageRequest.of(0, 20)).stream().map(mapper::aRespuesta).toList();
     }
 
     @Transactional(readOnly = true)
