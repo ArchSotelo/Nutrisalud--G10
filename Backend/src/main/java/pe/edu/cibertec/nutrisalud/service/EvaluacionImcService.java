@@ -10,6 +10,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import pe.edu.cibertec.nutrisalud.dto.EvaluacionImcRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.EvaluacionImcResponseDTO;
 import pe.edu.cibertec.nutrisalud.entity.ClasificacionImc;
@@ -30,13 +32,18 @@ public class EvaluacionImcService {
     private final UsuarioRepository usuarios;
     private final EvaluacionImcRepository evaluaciones;
     private final EvaluacionImcMapper mapper;
+    private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher eventos;
 
     public EvaluacionImcService(TrabajadorRepository trabajadores, UsuarioRepository usuarios,
-            EvaluacionImcRepository evaluaciones, EvaluacionImcMapper mapper) {
+            EvaluacionImcRepository evaluaciones, EvaluacionImcMapper mapper, JdbcTemplate jdbc,
+            ApplicationEventPublisher eventos) {
         this.trabajadores = trabajadores;
         this.usuarios = usuarios;
         this.evaluaciones = evaluaciones;
         this.mapper = mapper;
+        this.jdbc = jdbc;
+        this.eventos = eventos;
     }
 
     @Transactional(readOnly = true)
@@ -79,6 +86,14 @@ public class EvaluacionImcService {
         EvaluacionImc evaluacion = new EvaluacionImc(trabajador, medico, fechaUtc, solicitud.pesoKg(),
                 solicitud.tallaM(), imc, ClasificacionImc.segunImc(imc), solicitud.observaciones());
 
-        return mapper.aRespuesta(evaluaciones.save(evaluacion));
+        evaluacion = evaluaciones.save(evaluacion);
+        String estado = trabajador.isEnvioAutorizado()
+                ? (trabajador.isCorreoVerificado() ? "PENDIENTE" : "POR_VERIFICAR") : "OMITIDO";
+        jdbc.update("""
+                INSERT INTO notificacion_correo (id_trabajador,tipo_evaluacion,id_imc,destinatario,asunto,estado_envio)
+                VALUES (?, 'IMC', ?, ?, 'Resultado de evaluación de IMC', ?)
+                """, trabajador.getId(), evaluacion.getId(), trabajador.getCorreo(), estado);
+        if (estado.equals("PENDIENTE")) eventos.publishEvent(new ImcRegistrado(evaluacion.getId()));
+        return mapper.aRespuesta(evaluacion);
     }
 }

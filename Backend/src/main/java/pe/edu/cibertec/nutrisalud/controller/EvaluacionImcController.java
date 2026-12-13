@@ -17,14 +17,22 @@ import pe.edu.cibertec.nutrisalud.service.EvaluacionImcService;
 @Tag(name = "Evaluaciones de IMC")
 public class EvaluacionImcController {
     private final EvaluacionImcService servicio;
+    private final pe.edu.cibertec.nutrisalud.service.NotificacionImcService notificaciones;
 
-    public EvaluacionImcController(EvaluacionImcService servicio) {
+    public EvaluacionImcController(EvaluacionImcService servicio, pe.edu.cibertec.nutrisalud.service.NotificacionImcService notificaciones) {
         this.servicio = servicio;
+        this.notificaciones = notificaciones;
     }
 
     @GetMapping("/recientes")
     public List<EvaluacionImcResponseDTO> listarRecientes() {
         return servicio.listarRecientes();
+    }
+
+    @GetMapping("/{id}/notificacion")
+    public pe.edu.cibertec.nutrisalud.service.NotificacionImcService.Estado consultarNotificacion(@PathVariable Long id) {
+        servicio.consultar(id);
+        return notificaciones.consultar(id);
     }
 
     @GetMapping("/{id}")

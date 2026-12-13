@@ -61,6 +61,7 @@ class EvaluacionImcMySqlTest {
     @AfterEach
     void limpiar() {
         if (trabajador != null) {
+            jdbc.update("DELETE FROM notificacion_correo WHERE id_trabajador = ?", trabajador);
             jdbc.update("DELETE FROM evaluacion_imc WHERE id_trabajador = ?", trabajador);
             jdbc.update("DELETE FROM trabajador WHERE id_trabajador = ?", trabajador);
         }
@@ -68,6 +69,26 @@ class EvaluacionImcMySqlTest {
             jdbc.update("DELETE FROM usuario WHERE id_usuario = ?", medico);
         }
         jdbc.update("DELETE FROM empresa WHERE ruc = ?", RUC);
+    }
+
+    @Test
+    void guardaNotificacionEInformaSiNoEstaAutorizado() throws Exception {
+        ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+                .content(solicitud(trabajador, medico, "70", "1.75"))).andExpect(status().isCreated());
+        Long id = jdbc.queryForObject("SELECT id_imc FROM evaluacion_imc WHERE id_trabajador = ?", Long.class, trabajador);
+        ejecutar(get("/api/evaluaciones-imc/{id}/notificacion", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("OMITIDO"))
+                .andExpect(jsonPath("$.intentos").value(0));
+    }
+
+    @Test
+    void guardaEvaluacionAunqueSmtpNoEsteConfigurado() throws Exception {
+        jdbc.update("UPDATE trabajador SET correo_verificado = TRUE, envio_autorizado = TRUE WHERE id_trabajador = ?", trabajador);
+        ejecutar(post("/api/evaluaciones-imc").contentType(APPLICATION_JSON)
+                .content(solicitud(trabajador, medico, "70", "1.75"))).andExpect(status().isCreated());
+        Long id = jdbc.queryForObject("SELECT id_imc FROM evaluacion_imc WHERE id_trabajador = ?", Long.class, trabajador);
+        ejecutar(get("/api/evaluaciones-imc/{id}/notificacion", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("FALLIDO"));
     }
 
     @Test
@@ -210,6 +231,7 @@ class EvaluacionImcMySqlTest {
                     .andExpect(jsonPath("$[2].imc").value(25.0))
                     .andExpect(jsonPath("$[2].fechaEvaluacion").value("2000-01-01T10:00:00Z"));
         } finally {
+            jdbc.update("DELETE FROM notificacion_correo WHERE id_trabajador = ?", otroTrabajador);
             jdbc.update("DELETE FROM evaluacion_imc WHERE id_trabajador = ?", otroTrabajador);
             jdbc.update("DELETE FROM trabajador WHERE id_trabajador = ?", otroTrabajador);
         }

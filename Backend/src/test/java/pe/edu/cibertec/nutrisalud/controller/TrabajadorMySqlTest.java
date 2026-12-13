@@ -258,6 +258,7 @@ class TrabajadorMySqlTest {
             assertEquals(1, jdbc.queryForObject(
                     "SELECT COUNT(*) FROM evaluacion_imc WHERE id_trabajador = ?", Integer.class, id));
         } finally {
+            jdbc.update("DELETE FROM notificacion_correo WHERE id_trabajador = ?", id);
             jdbc.update("DELETE FROM evaluacion_imc WHERE id_trabajador = ?", id);
             jdbc.update("DELETE FROM usuario WHERE id_usuario = ?", medico);
         }
