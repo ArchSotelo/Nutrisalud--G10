@@ -146,6 +146,13 @@
         <div><dt>Fecha de nacimiento</dt><dd>{{ fila.fechaNacimiento || 'Sin registro' }}</dd></div>
       </dl>
     </section>
+    <section class="ficha-seccion" aria-labelledby="ficha-notificaciones">
+      <h3 id="ficha-notificaciones">Envío de resultados por correo</h3>
+      <dl class="ficha-datos">
+        <div><dt>Verificación del correo</dt><dd>{{ fila.correoVerificado ? 'Verificado' : 'Pendiente de verificación' }}</dd></div>
+        <div><dt>Autorización de envío</dt><dd>{{ fila.envioAutorizado ? 'Autorizado' : 'No autorizada' }}</dd></div>
+      </dl>
+    </section>
   }
   <footer class="ficha-pie">
     <button type="button" class="secondary" autofocus (click)="ficha.close()">Cerrar</button>

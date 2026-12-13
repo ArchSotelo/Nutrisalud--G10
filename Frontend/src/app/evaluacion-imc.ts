@@ -149,7 +149,21 @@ export class EvaluacionImc implements OnInit {
       });
       this.previa.set(null);
       this.resultado.set(guardada);
-      this.aviso.set('Evaluación guardada.');
+      this.aviso.set('Evaluación guardada. Consultando estado del correo…');
+      try {
+        const { estado } = await this.api.estadoNotificacionImc(guardada.idImc);
+        const mensajes: Record<string, string> = {
+          ENVIADO: 'Correo aceptado por el servidor de correo.',
+          PENDIENTE: 'Correo pendiente de envío.',
+          OMITIDO: 'Correo omitido: el envío no está autorizado.',
+          POR_VERIFICAR: 'Correo pendiente de verificación o envío no confirmado. Revisa la notificación.',
+          FALLIDO: 'No se pudo enviar el correo; revisa la configuración del servicio.',
+          SIN_REGISTRO: 'No hay una notificación registrada.'
+        };
+        this.aviso.set('Evaluación guardada. ' + (mensajes[estado] ?? 'Estado del correo desconocido.'));
+      } catch {
+        this.aviso.set('Evaluación guardada. No se pudo consultar el estado del correo.');
+      }
       await Promise.all([this.cargarRecientes(), this.cargarHistorial(guardada.idTrabajador)]);
     } catch (error) {
       this.error.set(mensajeError(error));

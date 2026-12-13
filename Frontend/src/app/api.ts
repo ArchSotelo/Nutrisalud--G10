@@ -242,6 +242,10 @@ export class Api {
     return firstValueFrom(this.http.get<Imc[]>('/api/evaluaciones-imc/recientes'));
   }
 
+  estadoNotificacionImc(id: number) {
+    return firstValueFrom(this.http.get<{ estado: string; intentos: number }>('/api/evaluaciones-imc/' + id + '/notificacion'));
+  }
+
   consultarImc(id: number) {
     return firstValueFrom(this.http.get<Imc>('/api/evaluaciones-imc/' + id));
   }
