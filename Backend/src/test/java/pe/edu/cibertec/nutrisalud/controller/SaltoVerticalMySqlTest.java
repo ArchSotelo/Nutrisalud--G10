@@ -9,14 +9,24 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import pe.edu.cibertec.nutrisalud.security.UsuarioAutenticado;
 
 import java.math.BigDecimal;
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -27,7 +37,9 @@ import static pe.edu.cibertec.nutrisalud.controller.CsrfPruebas.csrfEnEncabezado
 @SpringBootTest(properties = {
         "spring.datasource.url=${TEST_DB_URL}",
         "spring.datasource.username=${TEST_DB_USERNAME}",
-        "spring.datasource.password=${TEST_DB_PASSWORD}"
+        "spring.datasource.password=${TEST_DB_PASSWORD}",
+        "nutrisalud.correo.habilitado=true",
+        "nutrisalud.correo.remitente=nutrisalud@example.test"
 })
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "TEST_DB_URL", matches = ".*/nutrisalud_v4_test(\\?.*)?")
@@ -35,10 +47,12 @@ class SaltoVerticalMySqlTest {
     private static final String RUC = "00000000997";
     private static final String CORREO_MEDICO = "medico.hu07@example.test";
     private static final String DOCUMENTO = "00129007";
+    private static final String CORREO_TRABAJADOR = "ana.hu07@example.test";
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
     @Autowired private JdbcTemplate jdbc;
+    @MockitoBean private JavaMailSender correo;
     private Long trabajador;
     private Long medico;
 
@@ -63,6 +77,7 @@ class SaltoVerticalMySqlTest {
     @AfterEach
     void limpiar() {
         if (trabajador != null) {
+            jdbc.update("DELETE FROM notificacion_correo WHERE id_trabajador = ?", trabajador);
             jdbc.update("DELETE FROM evaluacion_salto_vertical WHERE id_trabajador = ?", trabajador);
             jdbc.update("DELETE FROM trabajador WHERE id_trabajador = ?", trabajador);
         }
@@ -108,6 +123,70 @@ class SaltoVerticalMySqlTest {
                 SELECT indicador_rendimiento FROM evaluacion_salto_vertical
                 WHERE id_trabajador = ? AND id_usuario = ?
                 """, BigDecimal.class, trabajador, medico));
+    }
+
+    @Test
+    void enviaLosResultadosSoloAlConfirmarYNoDuplicaElCorreo() throws Exception {
+        habilitarCorreo();
+        long id = registrarSalto();
+        ejecutar(get("/api/evaluaciones-salto-vertical/{id}/notificacion", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("PENDIENTE"))
+                .andExpect(jsonPath("$.destinatario").value(CORREO_TRABAJADOR));
+        verifyNoInteractions(correo);
+
+        confirmarCorreo(id, CORREO_TRABAJADOR).andExpect(jsonPath("$.estado").value("ENVIADO"));
+        confirmarCorreo(id, CORREO_TRABAJADOR).andExpect(jsonPath("$.puedeEnviar").value(false));
+
+        var mensaje = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(correo).send(mensaje.capture());
+        assertEquals(CORREO_TRABAJADOR, mensaje.getValue().getTo()[0]);
+        assertTrue(mensaje.getValue().getText().contains("Altura del salto: 40.00 cm"));
+        assertTrue(mensaje.getValue().getText().contains("Potencia pico estimada: 3544.00 W"));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT intentos FROM notificacion_correo WHERE id_salto = ?", Integer.class, id));
+    }
+
+    @Test
+    void rechazaElEnvioSiNoHayAutorizacionOVerificacion() throws Exception {
+        long id = registrarSalto();
+        confirmarCorreo(id, CORREO_TRABAJADOR)
+                .andExpect(jsonPath("$.estado").value("OMITIDO"))
+                .andExpect(jsonPath("$.puedeEnviar").value(false));
+
+        jdbc.update("UPDATE trabajador SET envio_autorizado = TRUE WHERE id_trabajador = ?", trabajador);
+        confirmarCorreo(id, CORREO_TRABAJADOR)
+                .andExpect(jsonPath("$.mensaje").value("El correo del trabajador está pendiente de verificación."));
+        verifyNoInteractions(correo);
+    }
+
+    @Test
+    void pideConfirmarDeNuevoSiCambioElCorreo() throws Exception {
+        habilitarCorreo();
+        long id = registrarSalto();
+        jdbc.update("UPDATE trabajador SET correo = ? WHERE id_trabajador = ?", "nuevo@example.test", trabajador);
+
+        confirmarCorreo(id, CORREO_TRABAJADOR)
+                .andExpect(jsonPath("$.estado").value("PENDIENTE"))
+                .andExpect(jsonPath("$.destinatario").value("nuevo@example.test"))
+                .andExpect(jsonPath("$.mensaje").value("El correo del trabajador cambió. Revisa el nuevo destinatario y vuelve a confirmar."));
+        verifyNoInteractions(correo);
+    }
+
+    @Test
+    void informaElFalloDeEnvioYConservaLaEvaluacion() throws Exception {
+        habilitarCorreo();
+        long id = registrarSalto();
+        doThrow(new MailSendException("Fallo simulado del servicio SMTP")).when(correo).send(any(SimpleMailMessage.class));
+
+        confirmarCorreo(id, CORREO_TRABAJADOR)
+                .andExpect(jsonPath("$.estado").value("POR_VERIFICAR"))
+                .andExpect(jsonPath("$.puedeEnviar").value(false));
+        confirmarCorreo(id, CORREO_TRABAJADOR).andExpect(jsonPath("$.estado").value("POR_VERIFICAR"));
+        ejecutar(get("/api/evaluaciones-salto-vertical/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.alturaSaltoCm").value(40.0));
+        verify(correo).send(any(SimpleMailMessage.class));
     }
 
     @ParameterizedTest
@@ -252,6 +331,26 @@ class SaltoVerticalMySqlTest {
     private void verificarSinSaltos() {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM evaluacion_salto_vertical WHERE id_trabajador = ?",
                 Integer.class, trabajador));
+    }
+
+    private void habilitarCorreo() {
+        jdbc.update("""
+                UPDATE trabajador SET correo_verificado = TRUE, envio_autorizado = TRUE
+                WHERE id_trabajador = ?
+                """, trabajador);
+    }
+
+    private long registrarSalto() throws Exception {
+        var respuesta = ejecutar(post("/api/evaluaciones-salto-vertical").contentType(APPLICATION_JSON)
+                .content(solicitud(trabajador, medico, "70", "200", "240")))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        return json.readTree(respuesta.getContentAsByteArray()).path("idSalto").asLong();
+    }
+
+    private ResultActions confirmarCorreo(long id, String destinatario) throws Exception {
+        return ejecutar(post("/api/evaluaciones-salto-vertical/{id}/notificacion", id).contentType(APPLICATION_JSON)
+                .content(json.createObjectNode().put("destinatario", destinatario).toString()))
+                .andExpect(status().isOk());
     }
 
     private String solicitud(Long idTrabajador, Long idUsuario, String masa, String pie, String salto) {

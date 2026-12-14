@@ -7,19 +7,23 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import pe.edu.cibertec.nutrisalud.dto.ConfirmacionCorreoRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.EvaluacionImcRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.EvaluacionImcResponseDTO;
 import pe.edu.cibertec.nutrisalud.security.UsuarioAutenticado;
 import pe.edu.cibertec.nutrisalud.service.EvaluacionImcService;
+import pe.edu.cibertec.nutrisalud.service.NotificacionEvaluacionService;
+import pe.edu.cibertec.nutrisalud.service.NotificacionEvaluacionService.Estado;
+import pe.edu.cibertec.nutrisalud.service.NotificacionEvaluacionService.Tipo;
 
 @RestController
 @RequestMapping("/api/evaluaciones-imc")
 @Tag(name = "Evaluaciones de IMC")
 public class EvaluacionImcController {
     private final EvaluacionImcService servicio;
-    private final pe.edu.cibertec.nutrisalud.service.NotificacionImcService notificaciones;
+    private final NotificacionEvaluacionService notificaciones;
 
-    public EvaluacionImcController(EvaluacionImcService servicio, pe.edu.cibertec.nutrisalud.service.NotificacionImcService notificaciones) {
+    public EvaluacionImcController(EvaluacionImcService servicio, NotificacionEvaluacionService notificaciones) {
         this.servicio = servicio;
         this.notificaciones = notificaciones;
     }
@@ -30,9 +34,14 @@ public class EvaluacionImcController {
     }
 
     @GetMapping("/{id}/notificacion")
-    public pe.edu.cibertec.nutrisalud.service.NotificacionImcService.Estado consultarNotificacion(@PathVariable Long id) {
-        servicio.consultar(id);
-        return notificaciones.consultar(id);
+    public Estado consultarNotificacion(@PathVariable Long id) {
+        return notificaciones.consultar(Tipo.IMC, id);
+    }
+
+    @PostMapping("/{id}/notificacion")
+    public Estado enviarNotificacion(@PathVariable Long id,
+            @Valid @RequestBody ConfirmacionCorreoRequestDTO confirmacion) {
+        return notificaciones.enviar(Tipo.IMC, id, confirmacion.destinatario());
     }
 
     @GetMapping("/{id}")

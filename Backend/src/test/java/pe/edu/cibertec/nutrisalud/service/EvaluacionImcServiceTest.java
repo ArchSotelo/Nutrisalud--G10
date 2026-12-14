@@ -11,8 +11,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.edu.cibertec.nutrisalud.dto.EvaluacionImcRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.EvaluacionImcResponseDTO;
@@ -42,13 +40,11 @@ class EvaluacionImcServiceTest {
     @Mock private EvaluacionImcRepository evaluaciones;
     @Mock private Trabajador trabajador;
     @Mock private Usuario medico;
-    @Mock private JdbcTemplate jdbc;
-    @Mock private ApplicationEventPublisher eventos;
     private EvaluacionImcService servicio;
 
     @BeforeEach
     void preparar() {
-        servicio = new EvaluacionImcService(trabajadores, usuarios, evaluaciones, new EvaluacionImcMapper(), jdbc, eventos);
+        servicio = new EvaluacionImcService(trabajadores, usuarios, evaluaciones, new EvaluacionImcMapper());
     }
 
     @ParameterizedTest

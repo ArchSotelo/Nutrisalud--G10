@@ -7,9 +7,13 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import pe.edu.cibertec.nutrisalud.dto.ConfirmacionCorreoRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.SaltoVerticalRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.SaltoVerticalResponseDTO;
 import pe.edu.cibertec.nutrisalud.security.UsuarioAutenticado;
+import pe.edu.cibertec.nutrisalud.service.NotificacionEvaluacionService;
+import pe.edu.cibertec.nutrisalud.service.NotificacionEvaluacionService.Estado;
+import pe.edu.cibertec.nutrisalud.service.NotificacionEvaluacionService.Tipo;
 import pe.edu.cibertec.nutrisalud.service.SaltoVerticalService;
 
 @RestController
@@ -17,9 +21,11 @@ import pe.edu.cibertec.nutrisalud.service.SaltoVerticalService;
 @Tag(name = "Evaluaciones de salto vertical")
 public class SaltoVerticalController {
     private final SaltoVerticalService servicio;
+    private final NotificacionEvaluacionService notificaciones;
 
-    public SaltoVerticalController(SaltoVerticalService servicio) {
+    public SaltoVerticalController(SaltoVerticalService servicio, NotificacionEvaluacionService notificaciones) {
         this.servicio = servicio;
+        this.notificaciones = notificaciones;
     }
 
     @GetMapping("/recientes")
@@ -35,6 +41,17 @@ public class SaltoVerticalController {
     @GetMapping("/trabajador/{idTrabajador}")
     public List<SaltoVerticalResponseDTO> listarHistorial(@PathVariable Long idTrabajador) {
         return servicio.listarHistorial(idTrabajador);
+    }
+
+    @GetMapping("/{id}/notificacion")
+    public Estado consultarNotificacion(@PathVariable Long id) {
+        return notificaciones.consultar(Tipo.SALTO_VERTICAL, id);
+    }
+
+    @PostMapping("/{id}/notificacion")
+    public Estado enviarNotificacion(@PathVariable Long id,
+            @Valid @RequestBody ConfirmacionCorreoRequestDTO confirmacion) {
+        return notificaciones.enviar(Tipo.SALTO_VERTICAL, id, confirmacion.destinatario());
     }
 
     @PostMapping
