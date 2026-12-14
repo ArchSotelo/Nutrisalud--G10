@@ -14,16 +14,21 @@
         }
       </select>
     </label>
+    <label>Buscar trabajador
+      <input name="busquedaTrabajador" type="search" placeholder="Nombre, apellido o documento"
+             [ngModel]="busquedaTrabajador()" (ngModelChange)="cambiarBusquedaTrabajador($event)"
+             (keydown.enter)="$event.preventDefault(); selectorTrabajador.focus()" [disabled]="ocupado()">
+    </label>
     <label>Trabajador
-      <select name="trabajador" [ngModel]="idTrabajador" (ngModelChange)="cambiarTrabajador($event); actualizar()" [disabled]="ocupado()" [required]="idEmpresa() === null">
+      <select #selectorTrabajador name="trabajador" [ngModel]="idTrabajador" (ngModelChange)="cambiarTrabajador($event); actualizar()" [disabled]="ocupado()" [required]="idEmpresa() === null">
         <option [ngValue]="null">{{ idEmpresa() === null ? 'Selecciona un trabajador' : 'Todos los trabajadores' }}</option>
-        @for (persona of trabajadoresPorEmpresa(); track persona.idTrabajador) {
+        @for (persona of trabajadoresFiltrados(); track persona.idTrabajador) {
           <option [ngValue]="persona.idTrabajador">{{ persona.nombres }} {{ persona.apellidos }} · {{ persona.tipoDocumento }} {{ persona.nroDocumento }}</option>
         }
       </select>
     </label>
     <label>Tipo de evaluación
-      <select name="tipo" [(ngModel)]="tipo" (ngModelChange)="actualizar()" [disabled]="ocupado()">
+      <select name="tipo" [ngModel]="tipo" (ngModelChange)="tipo = $event; actualizar()" [disabled]="ocupado()">
         @if (idTrabajador !== null) { <option value="ambas">IMC y salto vertical</option> }
         <option value="imc">IMC</option>
         <option value="salto">Salto vertical</option>
@@ -42,7 +47,9 @@
     <button class="primary aligned-button" type="submit"
             [disabled]="ocupado() || (idTrabajador === null && (idEmpresa() === null || !desde || !hasta))">{{ idTrabajador === null ? 'Consultar empresa' : 'Consultar historial' }}</button>
   </form>
-  @if (idTrabajador === null) {
+  @if (!ocupado() && busquedaTrabajador().trim() && !trabajadoresFiltrados().length) {
+    <p class="muted" role="status">No se encontraron trabajadores con esa búsqueda.</p>
+  } @else if (idTrabajador === null) {
     <p class="muted" style="margin-top: 12px">Para consultar toda una empresa, selecciona ambas fechas.</p>
   } @else {
     <p class="muted" style="margin-top: 12px">Deja las fechas vacías para consultar el historial completo.</p>
@@ -83,12 +90,15 @@
 
 <section class="panel">
   <h2>Historial de evaluaciones</h2>
+  @if (persona(); as trabajador) {
+    <p class="muted">{{ trabajador.nombres }} {{ trabajador.apellidos }} · {{ trabajador.tipoDocumento }} {{ trabajador.nroDocumento }}</p>
+  }
   @if (historial().length) {
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Fecha</th><th>Trabajador</th>
+            <th aria-sort="descending">Fecha</th><th>Trabajador</th>
             @if (tipoAplicado() === 'ambas') { <th>Tipo</th> }
             <th>{{ tipoAplicado() === 'ambas' ? 'Resultado' : tipoAplicado() === 'imc' ? 'IMC' : 'Altura' }}</th>
             <th>{{ tipoAplicado() === 'ambas' ? 'Clasificación o potencia' : tipoAplicado() === 'imc' ? 'Clasificación' : 'Potencia pico estimada' }}</th><th>Detalle</th>
@@ -113,7 +123,9 @@
     </div>
     <div class="paginacion"><span>Mostrando {{ visibles().length }} de {{ historial().length }}</span><div><button type="button" class="secondary" [disabled]="paginaActual() === 1" (click)="pagina.set(paginaActual() - 1)">Anterior</button> <span>Página {{ paginaActual() }} de {{ totalPaginas() }}</span> <button type="button" class="secondary" [disabled]="paginaActual() === totalPaginas()" (click)="pagina.set(paginaActual() + 1)">Siguiente</button></div></div>
   } @else if (!ocupado() && !error()) {
-    @if (idAplicado() === null && !grupo()) {
+    @if (persona(); as trabajador) {
+      <p class="muted" role="status">No se encontraron evaluaciones para {{ trabajador.nombres }} {{ trabajador.apellidos }} con la consulta actual.</p>
+    } @else if (idAplicado() === null && !grupo()) {
       <p class="muted">Selecciona una empresa o un trabajador para consultar sus evaluaciones.</p>
     } @else {
       <p class="muted">No se encontraron evaluaciones con los filtros aplicados.</p>

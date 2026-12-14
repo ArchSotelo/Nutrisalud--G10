@@ -25,6 +25,7 @@ export class Historial implements OnInit {
   readonly trabajadores = signal<Trabajador[]>([]);
   readonly empresas = signal<Empresa[]>([]);
   readonly idEmpresa = signal<number | null>(null);
+  readonly busquedaTrabajador = signal('');
   readonly idAplicado = signal<number | null>(null);
   readonly grupo = signal<DashboardGrupo | null>(null);
   readonly tipoAplicado = signal<FiltroEvaluacion>('imc');
@@ -33,9 +34,15 @@ export class Historial implements OnInit {
   readonly error = signal('');
   readonly ocupado = signal(false);
   readonly clasificaciones = clasificaciones;
-  readonly trabajadoresPorEmpresa = computed(() => {
+  readonly trabajadoresFiltrados = computed(() => {
     const empresa = this.idEmpresa();
-    return this.trabajadores().filter(t => empresa === null || t.idEmpresa === empresa);
+    const terminos = normalizarBusqueda(this.busquedaTrabajador()).trim().split(/\s+/).filter(Boolean);
+    return this.trabajadores().filter(trabajador => {
+      if (empresa !== null && trabajador.idEmpresa !== empresa) return false;
+      const datos = normalizarBusqueda(
+        `${trabajador.nombres} ${trabajador.apellidos} ${trabajador.tipoDocumento} ${trabajador.nroDocumento}`);
+      return terminos.every(termino => datos.includes(termino));
+    });
   });
   readonly empresaAplicada = computed(() => this.empresas().find(empresa => empresa.idEmpresa === this.grupo()?.idEmpresa));
   readonly persona = computed(() => this.trabajadores().find(t => t.idTrabajador === this.idAplicado()));
@@ -112,9 +119,20 @@ export class Historial implements OnInit {
     this.cambiarTrabajador(null);
   }
 
+  cambiarBusquedaTrabajador(termino: string) {
+    this.busquedaTrabajador.set(termino);
+    if (this.idTrabajador !== null &&
+        !this.trabajadoresFiltrados().some(trabajador => trabajador.idTrabajador === this.idTrabajador)) {
+      this.cambiarTrabajador(null);
+      this.limpiarResultados();
+      this.error.set('');
+    }
+  }
+
   cambiarTrabajador(id: number | null) {
     if (id !== null && this.idTrabajador === null) {
       this.tipo = 'ambas';
+      this.periodo = 'completo';
       this.desde = '';
       this.hasta = '';
     } else if (id === null && this.tipo === 'ambas') {
@@ -142,7 +160,8 @@ export class Historial implements OnInit {
   }
 
   limpiarFiltros() {
-    this.idEmpresa.set(null); this.idTrabajador = null; this.tipo = 'imc'; this.periodo = 'completo';
+    this.idEmpresa.set(null); this.busquedaTrabajador.set(''); this.idTrabajador = null;
+    this.tipo = 'imc'; this.periodo = 'completo';
     this.desde = ''; this.hasta = ''; this.error.set(''); this.limpiarResultados();
   }
 
@@ -178,7 +197,11 @@ export class Historial implements OnInit {
       ]);
       const filas = [...imc, ...saltos];
       if (tipo === 'ambas') {
-        filas.sort((a, b) => Date.parse(b.fechaEvaluacion) - Date.parse(a.fechaEvaluacion));
+        filas.sort((a, b) => {
+          const diferencia = Date.parse(b.fechaEvaluacion) - Date.parse(a.fechaEvaluacion);
+          // Las fechas llegan en UTC y pueden distinguirse hasta los microsegundos.
+          return diferencia || b.fechaEvaluacion.slice(0, -1).localeCompare(a.fechaEvaluacion.slice(0, -1));
+        });
       }
       this.historial.set(filas.filter(fila => {
         const dia = formatDate(fila.fechaEvaluacion, 'yyyy-MM-dd', 'en-US', '-0500');
@@ -236,6 +259,10 @@ export class Historial implements OnInit {
       this.ocupado.set(false);
     }
   }
+}
+
+function normalizarBusqueda(texto: string): string {
+  return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
 
 function filaHistorial(registro: Imc | Salto): FilaHistorial {
