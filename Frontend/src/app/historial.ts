@@ -2,12 +2,11 @@ import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
 import { Component, computed, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { Api, clasificaciones, DashboardGrupo, Empresa, Imc, mensajeError, Salto, Trabajador } from './api';
+import { Api, clasificaciones, DashboardEvaluaciones, FiltrosDashboard, Empresa, Imc, mensajeError, Salto, Trabajador } from './api';
 import { generarReporteImc } from './reporte-imc-pdf';
 import { generarReporteSalto } from './reporte-salto-pdf';
 
-type TipoEvaluacion = 'imc' | 'salto';
-type FiltroEvaluacion = TipoEvaluacion | 'ambas';
+type FiltroEvaluacion = FiltrosDashboard['tipo'];
 type FilaHistorial = ({ tipo: 'imc'; registro: Imc } | { tipo: 'salto'; registro: Salto }) &
   { id: number; valor: number; unidad: string };
 
@@ -26,10 +25,9 @@ export class Historial implements OnInit {
   readonly empresas = signal<Empresa[]>([]);
   readonly idEmpresa = signal<number | null>(null);
   readonly busquedaTrabajador = signal('');
-  readonly idAplicado = signal<number | null>(null);
-  readonly grupo = signal<DashboardGrupo | null>(null);
-  readonly tipoAplicado = signal<FiltroEvaluacion>('imc');
-  readonly historial = signal<FilaHistorial[]>([]);
+  readonly consulta = signal<DashboardEvaluaciones | null>(null);
+  readonly tipoAplicado = computed(() => this.consulta()?.tipo ?? 'AMBAS');
+  readonly historial = computed(() => (this.consulta()?.evaluaciones ?? []).map(filaHistorial));
   readonly detalle = signal<FilaHistorial | null>(null);
   readonly error = signal('');
   readonly ocupado = signal(false);
@@ -44,8 +42,8 @@ export class Historial implements OnInit {
       return terminos.every(termino => datos.includes(termino));
     });
   });
-  readonly empresaAplicada = computed(() => this.empresas().find(empresa => empresa.idEmpresa === this.grupo()?.idEmpresa));
-  readonly persona = computed(() => this.trabajadores().find(t => t.idTrabajador === this.idAplicado()));
+  readonly empresaAplicada = computed(() => this.empresas().find(empresa => empresa.idEmpresa === this.consulta()?.idEmpresa));
+  readonly persona = computed(() => this.trabajadores().find(t => t.idTrabajador === this.consulta()?.idTrabajador));
   readonly pagina = signal(1);
   readonly porPagina = 6;
   readonly totalPaginas = computed(() => Math.max(1, Math.ceil(this.historial().length / this.porPagina)));
@@ -74,27 +72,8 @@ export class Historial implements OnInit {
   readonly categorias = computed(() => (['BAJO_PESO', 'NORMAL', 'SOBREPESO', 'OBESIDAD'] as const).map(categoria => ({
     codigo: categoria, etiqueta: this.clasificaciones[categoria], cantidad: this.imcs().filter(f => f.tipo === 'imc' && f.registro.clasificacion === categoria).length
   })));
-  readonly ultimo = computed(() => this.historial()[0] ?? null);
-  readonly variacion = computed(() => {
-    const filas = this.historial();
-    return this.tipoAplicado() !== 'ambas' && filas.length > 1 ? filas[0].valor - filas[filas.length - 1].valor : null;
-  });
-  readonly resultadosRecientes = computed(() => {
-    const filas = this.historial();
-    if (!this.grupo()) return filas.slice(0, 6).reverse();
-
-    const ultimos = new Map<number, FilaHistorial>();
-    for (const fila of filas) {
-      if (!ultimos.has(fila.registro.idTrabajador)) {
-        ultimos.set(fila.registro.idTrabajador, fila);
-        if (ultimos.size === 6) break;
-      }
-    }
-    return [...ultimos.values()];
-  });
-  readonly escala = computed(() => Math.max(1, ...this.resultadosRecientes().map(fila => fila.valor)));
   idTrabajador: number | null = null;
-  tipo: FiltroEvaluacion = 'imc';
+  tipo: FiltroEvaluacion = 'AMBAS';
   periodo = 'completo';
   desde = '';
   hasta = '';
@@ -107,42 +86,39 @@ export class Historial implements OnInit {
     });
     const id = Number(this.ruta.snapshot.queryParamMap.get('trabajador'));
     if (this.trabajadores().some(persona => persona.idTrabajador === id)) {
-      this.cambiarTrabajador(id);
+      this.idTrabajador = id;
       const tipo = this.ruta.snapshot.queryParamMap.get('tipo');
-      if (tipo === 'imc' || tipo === 'salto') this.tipo = tipo;
+      if (tipo === 'imc') this.tipo = 'IMC';
+      if (tipo === 'salto') this.tipo = 'SALTO_VERTICAL';
       await this.aplicar();
     }
   }
 
   cambiarEmpresa(empresa: number | null) {
     this.idEmpresa.set(empresa);
-    this.cambiarTrabajador(null);
+    if (empresa !== null && !this.trabajadores().some(trabajador =>
+      trabajador.idTrabajador === this.idTrabajador && trabajador.idEmpresa === empresa)) {
+      this.idTrabajador = null;
+    }
+    this.actualizar();
   }
 
   cambiarBusquedaTrabajador(termino: string) {
     this.busquedaTrabajador.set(termino);
     if (this.idTrabajador !== null &&
         !this.trabajadoresFiltrados().some(trabajador => trabajador.idTrabajador === this.idTrabajador)) {
-      this.cambiarTrabajador(null);
-      this.limpiarResultados();
-      this.error.set('');
+      this.idTrabajador = null;
+      this.actualizar();
     }
   }
 
-  cambiarTrabajador(id: number | null) {
-    if (id !== null && this.idTrabajador === null) {
-      this.tipo = 'ambas';
-      this.periodo = 'completo';
-      this.desde = '';
-      this.hasta = '';
-    } else if (id === null && this.tipo === 'ambas') {
-      this.tipo = 'imc';
-    }
-    this.idTrabajador = id;
+  hayFiltros() {
+    return this.idEmpresa() !== null || this.idTrabajador !== null ||
+      this.tipo !== 'AMBAS' || Boolean(this.desde || this.hasta);
   }
 
   actualizar() {
-    if (this.idTrabajador !== null || (this.idEmpresa() !== null && this.desde && this.hasta)) void this.aplicar();
+    if (this.hayFiltros()) void this.aplicar();
     else { this.limpiarResultados(); this.error.set(''); }
   }
 
@@ -161,54 +137,23 @@ export class Historial implements OnInit {
 
   limpiarFiltros() {
     this.idEmpresa.set(null); this.busquedaTrabajador.set(''); this.idTrabajador = null;
-    this.tipo = 'imc'; this.periodo = 'completo';
+    this.tipo = 'AMBAS'; this.periodo = 'completo';
     this.desde = ''; this.hasta = ''; this.error.set(''); this.limpiarResultados();
   }
 
   aplicar() {
-    const id = this.idTrabajador;
-    const empresa = this.idEmpresa();
-    const tipo = this.tipo;
-    const desde = this.desde;
-    const hasta = this.hasta;
-    if (desde && hasta && desde > hasta) {
+    if (this.ocupado() || !this.hayFiltros()) return;
+    if (this.desde && this.hasta && this.desde > this.hasta) {
+      this.limpiarResultados();
       this.error.set('La fecha inicial debe ser anterior o igual a la fecha final.');
       return;
     }
-    if (id === null) {
-      if (empresa === null || !desde || !hasta) {
-        this.error.set('Selecciona una empresa y ambas fechas para consultar el grupo.');
-        return;
-      }
-      return this.operar(async () => {
-        this.limpiarResultados();
-        const tipoGrupo = tipo === 'salto' ? 'salto' : 'imc';
-        const resultado = await this.api.dashboardGrupal(empresa, tipoGrupo === 'imc' ? 'IMC' : 'SALTO_VERTICAL', desde, hasta);
-        this.historial.set(resultado.evaluaciones.map(filaHistorial));
-        this.grupo.set(resultado);
-        this.tipoAplicado.set(tipoGrupo);
-      });
-    }
     return this.operar(async () => {
       this.limpiarResultados();
-      const [imc, saltos] = await Promise.all([
-        tipo === 'salto' ? [] : this.api.historialImc(id),
-        tipo === 'imc' ? [] : this.api.historialSalto(id)
-      ]);
-      const filas = [...imc, ...saltos];
-      if (tipo === 'ambas') {
-        filas.sort((a, b) => {
-          const diferencia = Date.parse(b.fechaEvaluacion) - Date.parse(a.fechaEvaluacion);
-          // Las fechas llegan en UTC y pueden distinguirse hasta los microsegundos.
-          return diferencia || b.fechaEvaluacion.slice(0, -1).localeCompare(a.fechaEvaluacion.slice(0, -1));
-        });
-      }
-      this.historial.set(filas.filter(fila => {
-        const dia = formatDate(fila.fechaEvaluacion, 'yyyy-MM-dd', 'en-US', '-0500');
-        return (!desde || dia >= desde) && (!hasta || dia <= hasta);
-      }).map(filaHistorial));
-      this.idAplicado.set(id);
-      this.tipoAplicado.set(tipo);
+      this.consulta.set(await this.api.filtrarEvaluaciones({
+        idEmpresa: this.idEmpresa(), idTrabajador: this.idTrabajador, tipo: this.tipo,
+        desde: this.desde || null, hasta: this.hasta || null
+      }));
     });
   }
 
@@ -241,9 +186,7 @@ export class Historial implements OnInit {
 
   private limpiarResultados() {
     this.pagina.set(1);
-    this.historial.set([]);
-    this.grupo.set(null);
-    this.idAplicado.set(null);
+    this.consulta.set(null);
     this.detalle.set(null);
   }
 

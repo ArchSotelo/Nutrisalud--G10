@@ -109,11 +109,15 @@ export interface NotificacionEvaluacion {
   intentos: number;
 }
 
-export interface DashboardGrupo {
-  idEmpresa: number;
-  tipo: 'IMC' | 'SALTO_VERTICAL';
-  desde: string;
-  hasta: string;
+export interface FiltrosDashboard {
+  idEmpresa: number | null;
+  idTrabajador: number | null;
+  tipo: 'AMBAS' | 'IMC' | 'SALTO_VERTICAL';
+  desde: string | null;
+  hasta: string | null;
+}
+
+export interface DashboardEvaluaciones extends FiltrosDashboard {
   totalEvaluaciones: number;
   totalTrabajadores: number;
   promedioUltimoResultado: number | null;
@@ -289,9 +293,15 @@ export class Api {
     return firstValueFrom(this.http.get<Salto[]>('/api/evaluaciones-salto-vertical/trabajador/' + idTrabajador));
   }
 
-  dashboardGrupal(idEmpresa: number, tipo: DashboardGrupo['tipo'], desde: string, hasta: string) {
-    return firstValueFrom(this.http.get<DashboardGrupo>('/api/dashboard/evaluaciones', {
-      params: { idEmpresa, tipo, desde, hasta }
+  filtrarEvaluaciones({ idEmpresa, idTrabajador, tipo, desde, hasta }: FiltrosDashboard) {
+    return firstValueFrom(this.http.get<DashboardEvaluaciones>('/api/dashboard/evaluaciones', {
+      params: {
+        tipo,
+        ...(idEmpresa !== null && { idEmpresa }),
+        ...(idTrabajador !== null && { idTrabajador }),
+        ...(desde && { desde }),
+        ...(hasta && { hasta })
+      }
     }));
   }
 }
