@@ -1,0 +1,35 @@
+<div class="correo-evaluacion" aria-live="polite">
+  @if (notificacion(); as correo) {
+    <p class="notice" [class.success]="correo.estado === 'ENVIADO'"
+       [class.error]="correo.estado === 'FALLIDO' || correo.estado === 'POR_VERIFICAR'">
+      {{ correo.mensaje }}
+      @if (correo.estado === 'ENVIADO') { Destinatario: {{ correo.destinatario }} }
+    </p>
+    @if (correo.puedeEnviar) {
+      <button type="button" class="secondary" [disabled]="ocupado()" (click)="confirmarEnvio.showModal()">
+        Enviar por correo
+      </button>
+      <dialog #confirmarEnvio class="confirmar-correo" aria-labelledby="titulo-confirmar-correo"
+              (cancel)="enviando() && $event.preventDefault()">
+        <h2 id="titulo-confirmar-correo">Confirmar envío del resultado</h2>
+        <p>Enviar {{ tipo() === 'imc' ? 'la evaluación' : 'la prueba' }} N.º {{ id() }}
+           de <strong>{{ trabajador().nombres }} {{ trabajador().apellidos }}</strong>
+           a <strong>{{ correo.destinatario }}</strong>.</p>
+        <ng-content />
+        <div class="actions">
+          <button type="button" class="secondary" autofocus [disabled]="enviando()"
+                  (click)="confirmarEnvio.close()">Cancelar</button>
+          <button type="button" class="primary" [disabled]="enviando()"
+                  (click)="confirmar(correo.destinatario, confirmarEnvio)">
+            {{ enviando() ? 'Enviando…' : 'Confirmar envío' }}
+          </button>
+        </div>
+      </dialog>
+    }
+  } @else if (error()) {
+    <p class="notice error">{{ error() }}</p>
+    <button type="button" class="secondary" (click)="cargar()">Consultar estado del correo</button>
+  } @else {
+    <p class="ayuda">Consultando estado del correo…</p>
+  }
+</div>

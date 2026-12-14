@@ -99,6 +99,16 @@ export interface Salto extends Evaluacion {
   unidadIndicadorRendimiento: string;
 }
 
+export type TipoEvaluacionCorreo = 'imc' | 'salto-vertical';
+
+export interface NotificacionEvaluacion {
+  estado: 'PENDIENTE' | 'ENVIADO' | 'FALLIDO' | 'OMITIDO' | 'POR_VERIFICAR';
+  destinatario: string;
+  puedeEnviar: boolean;
+  mensaje: string;
+  intentos: number;
+}
+
 export interface DashboardGrupo {
   idEmpresa: number;
   tipo: 'IMC' | 'SALTO_VERTICAL';
@@ -242,10 +252,6 @@ export class Api {
     return firstValueFrom(this.http.get<Imc[]>('/api/evaluaciones-imc/recientes'));
   }
 
-  estadoNotificacionImc(id: number) {
-    return firstValueFrom(this.http.get<{ estado: string; intentos: number }>('/api/evaluaciones-imc/' + id + '/notificacion'));
-  }
-
   consultarImc(id: number) {
     return firstValueFrom(this.http.get<Imc>('/api/evaluaciones-imc/' + id));
   }
@@ -267,6 +273,16 @@ export class Api {
 
   consultarSalto(id: number) {
     return firstValueFrom(this.http.get<Salto>('/api/evaluaciones-salto-vertical/' + id));
+  }
+
+  consultarNotificacionEvaluacion(tipo: TipoEvaluacionCorreo, id: number) {
+    return firstValueFrom(this.http.get<NotificacionEvaluacion>(`/api/evaluaciones-${tipo}/${id}/notificacion`));
+  }
+
+  async confirmarCorreoEvaluacion(tipo: TipoEvaluacionCorreo, id: number, destinatario: string) {
+    await this.csrf();
+    return firstValueFrom(this.http.post<NotificacionEvaluacion>(
+      `/api/evaluaciones-${tipo}/${id}/notificacion`, { destinatario }));
   }
 
   historialSalto(idTrabajador: number) {

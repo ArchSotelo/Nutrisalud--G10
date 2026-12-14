@@ -4,11 +4,12 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api, mensajeError, Salto, Trabajador } from './api';
+import { CorreoEvaluacion } from './correo-evaluacion';
 import { generarReporteSalto } from './reporte-salto-pdf';
 
 @Component({
   selector: 'app-salto-vertical',
-  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink],
+  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, CorreoEvaluacion],
   templateUrl: './salto-vertical.html',
   styleUrls: ['./evaluacion-imc.css', './salto-vertical.css']
 })

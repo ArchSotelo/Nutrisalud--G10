@@ -84,6 +84,10 @@
       @if (errorHistorial()) { <p class="notice error" role="status">No se pudo cargar el historial. {{ errorHistorial() }}</p> }
       <button type="button" class="boton-claro boton-pdf" (click)="abrirPdf(fila)">Abrir resultado en PDF</button>
       <a class="text-button enlace-historial" [routerLink]="['/historial']" [queryParams]="{ trabajador: fila.idTrabajador }">Ver historial del trabajador</a>
+      <app-correo-evaluacion tipo="imc" [id]="fila.idImc" [trabajador]="fila.trabajador" [ocupado]="ocupado()">
+        <p>IMC: {{ fila.imc | number:'1.2-2' }} kg/m²<br>
+           Clasificación: {{ clasificaciones[fila.clasificacion] }}</p>
+      </app-correo-evaluacion>
     } @else {
       <div class="resultado-vacio"><p>El resultado guardado aparecerá aquí.</p><p class="ayuda">Completa los datos o selecciona una evaluación reciente.</p></div>
     }
