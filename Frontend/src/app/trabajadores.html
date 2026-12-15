@@ -152,9 +152,51 @@
         <div><dt>Verificación del correo</dt><dd>{{ fila.correoVerificado ? 'Verificado' : 'Pendiente de verificación' }}</dd></div>
         <div><dt>Autorización de envío</dt><dd>{{ fila.envioAutorizado ? 'Autorizado' : 'No autorizada' }}</dd></div>
       </dl>
+      <p>Comprueba el correo y registra la autorización obtenida del trabajador. Este registro es manual.</p>
+      @if (errorCorreo()) { <p class="notice error" role="alert">{{ errorCorreo() }}</p> }
+      @if (avisoCorreo()) { <p class="notice success" role="status">{{ avisoCorreo() }}</p> }
+      <div class="acciones-correo">
+        @if (!fila.correoVerificado) {
+          <button type="button" class="secondary" [disabled]="procesandoCorreo()" (click)="confirmarCambioCorreo('verificar', confirmacionCorreo)">Marcar como verificado</button>
+        }
+        @if (!fila.envioAutorizado) {
+          <button type="button" class="secondary" [disabled]="procesandoCorreo() || !fila.correoVerificado" (click)="confirmarCambioCorreo('autorizar', confirmacionCorreo)">Registrar autorización</button>
+        } @else {
+          <button type="button" class="secondary" [disabled]="procesandoCorreo()" (click)="confirmarCambioCorreo('retirar', confirmacionCorreo)">Retirar autorización</button>
+        }
+      </div>
     </section>
   }
   <footer class="ficha-pie">
     <button type="button" class="secondary" autofocus (click)="ficha.close()">Cerrar</button>
   </footer>
+</dialog>
+
+<dialog #confirmacionCorreo class="confirmacion-correo" aria-labelledby="titulo-confirmacion-correo"
+        aria-describedby="descripcion-confirmacion-correo" (close)="accionCorreo.set(null)"
+        (cancel)="procesandoCorreo() && $event.preventDefault()">
+  @if (detalle(); as trabajador) {
+    <div class="confirmacion-icono" aria-hidden="true">✉</div>
+    <h2 id="titulo-confirmacion-correo">
+      {{ accionCorreo() === 'verificar' ? 'Verificar correo' : accionCorreo() === 'autorizar' ? 'Registrar autorización' : 'Retirar autorización' }}
+    </h2>
+    <p id="descripcion-confirmacion-correo">
+      @if (accionCorreo() === 'verificar') {
+        ¿Confirmas que comprobaste esta dirección con el trabajador?
+      } @else if (accionCorreo() === 'autorizar') {
+        ¿El trabajador autorizó recibir los resultados de sus evaluaciones en esta dirección?
+      } @else {
+        ¿Confirmas que deseas retirar la autorización para enviar resultados a esta dirección?
+      }
+    </p>
+    <p class="confirmacion-direccion">{{ trabajador.correo }}</p>
+    @if (accionCorreo() !== 'retirar') { <p class="confirmacion-ayuda">La comprobación y la autorización se registran manualmente.</p> }
+    @if (errorCorreo()) { <p class="notice error" role="alert">{{ errorCorreo() }}</p> }
+    <div class="confirmacion-acciones">
+      <button type="button" class="secondary" autofocus [disabled]="procesandoCorreo()" (click)="confirmacionCorreo.close()">Cancelar</button>
+      <button type="button" class="primary" [disabled]="procesandoCorreo()" (click)="actualizarCorreo(confirmacionCorreo)">
+        {{ procesandoCorreo() ? 'Guardando…' : accionCorreo() === 'verificar' ? 'Confirmar verificación' : accionCorreo() === 'autorizar' ? 'Confirmar autorización' : 'Retirar autorización' }}
+      </button>
+    </div>
+  }
 </dialog>

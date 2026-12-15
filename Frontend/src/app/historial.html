@@ -5,7 +5,7 @@
 @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
 
 <section class="panel filtros-dashboard">
-  <form class="form-grid" (ngSubmit)="aplicar()">
+  <form #filtros="ngForm" class="form-grid" (ngSubmit)="aplicar()">
     <label>Empresa
       <select name="empresa" [ngModel]="idEmpresa()" (ngModelChange)="cambiarEmpresa($event)" [disabled]="ocupado()">
         <option [ngValue]="null">Todas</option>
@@ -14,19 +14,9 @@
         }
       </select>
     </label>
-    <label>Buscar trabajador
-      <input name="busquedaTrabajador" type="search" placeholder="Nombre, apellido o documento"
-             [ngModel]="busquedaTrabajador()" (ngModelChange)="cambiarBusquedaTrabajador($event)"
-             (keydown.enter)="$event.preventDefault(); selectorTrabajador.focus()" [disabled]="ocupado()">
-    </label>
-    <label>Trabajador
-      <select #selectorTrabajador name="trabajador" [ngModel]="idTrabajador" (ngModelChange)="idTrabajador = $event; actualizar()" [disabled]="ocupado()">
-        <option [ngValue]="null">Todos los trabajadores</option>
-        @for (persona of trabajadoresFiltrados(); track persona.idTrabajador) {
-          <option [ngValue]="persona.idTrabajador">{{ persona.nombres }} {{ persona.apellidos }} · {{ persona.tipoDocumento }} {{ persona.nroDocumento }}</option>
-        }
-      </select>
-    </label>
+    <app-buscador-trabajador idCampo="trabajador-historial" name="trabajador" [opcional]="true"
+      [idEmpresa]="idEmpresa()" [ngModel]="trabajador()" (ngModelChange)="trabajador.set($event); actualizar()"
+      [disabled]="ocupado()"/>
     <label>Tipo de evaluación
       <select name="tipo" [ngModel]="tipo" (ngModelChange)="tipo = $event; actualizar()" [disabled]="ocupado()">
         <option value="AMBAS">IMC y salto vertical</option>
@@ -43,12 +33,10 @@
     <label>Desde <input name="desde" type="date" [ngModel]="desde" (ngModelChange)="desde = $event; actualizar()" [disabled]="ocupado()"></label>
     <label>Hasta <input name="hasta" type="date" [ngModel]="hasta" (ngModelChange)="hasta = $event; actualizar()" [disabled]="ocupado()"></label>
     }
-    <button type="button" class="secondary aligned-button" (click)="limpiarFiltros()" [disabled]="ocupado()">Limpiar</button>
+    <button type="button" class="secondary aligned-button" (click)="limpiarFiltros(filtros)" [disabled]="ocupado()">Limpiar</button>
     <button class="primary aligned-button" type="submit" [disabled]="ocupado() || !hayFiltros()">Consultar evaluaciones</button>
   </form>
-  @if (!ocupado() && busquedaTrabajador().trim() && !trabajadoresFiltrados().length) {
-    <p class="muted" role="status">No se encontraron trabajadores con esa búsqueda.</p>
-  } @else if (periodo === 'personalizado') {
+  @if (periodo === 'personalizado') {
     <p class="muted" style="margin-top: 12px">Puedes ingresar una sola fecha o un rango. Las fechas se interpretan en hora de Lima.</p>
   }
 </section>

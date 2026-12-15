@@ -228,3 +228,16 @@ dialog { background: var(--white); }
 @media (pointer: coarse) {
   .boton-pagina, .controles-pagina select, .acciones-fila .text-button, .limpiar { min-height: 44px; }
 }
+.acciones-correo { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.ficha-seccion > p { margin-top:12px; }
+
+.confirmacion-correo { width: min(440px, calc(100% - 32px)); padding: 28px; box-shadow: 0 20px 50px rgb(20 61 53 / 22%); }
+.confirmacion-correo::backdrop { background: rgb(20 45 38 / 35%); }
+.confirmacion-icono { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 16px; border-radius: 14px; background: var(--mint); color: var(--brand); font-size: 1.4rem; }
+.confirmacion-correo h2 { margin: 0 0 10px; font-size: 1.25rem; }
+.confirmacion-correo p { margin: 0; color: var(--muted); }
+.confirmacion-correo .confirmacion-direccion { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--canvas); color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }
+.confirmacion-correo .confirmacion-ayuda { margin-top: 12px; font-size: .82rem; }
+.confirmacion-correo .notice { margin-top: 14px; }
+.confirmacion-acciones { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+@media (max-width: 430px) { .confirmacion-correo { padding: 22px; } .confirmacion-acciones button { flex: 1 1 auto; } }

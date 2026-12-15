@@ -72,12 +72,36 @@ export interface Trabajador extends DatosTrabajador {
   envioAutorizado: boolean;
 }
 
+export interface IdentificacionTrabajador {
+  nombres: string;
+  apellidos: string;
+  tipoDocumento: DatosTrabajador['tipoDocumento'];
+  nroDocumento: string;
+}
+
+export interface TrabajadorSugerido extends IdentificacionTrabajador {
+  idTrabajador: number;
+  idEmpresa: number;
+  empresa: string;
+}
+
+export interface SugerenciasTrabajadores {
+  trabajadores: TrabajadorSugerido[];
+  pagina: number;
+  totalPaginas: number;
+  totalTrabajadores: number;
+}
+
+export function documentoTrabajador(trabajador: IdentificacionTrabajador) {
+  return `${trabajador.tipoDocumento} ${trabajador.nroDocumento}`;
+}
+
 interface Evaluacion {
   idTrabajador: number;
   idUsuario: number;
   fechaEvaluacion: string;
   observaciones: string | null;
-  trabajador: { nombres: string; apellidos: string };
+  trabajador: IdentificacionTrabajador;
 }
 
 export interface Imc extends Evaluacion {
@@ -226,8 +250,24 @@ export class Api {
     await firstValueFrom(this.http.delete<void>('/api/usuarios/' + id));
   }
 
+  async verificarCorreoTrabajador(id: number, correo: string) {
+    await this.csrf();
+    return firstValueFrom(this.http.post<Trabajador>('/api/trabajadores/' + id + '/correo/verificacion', { correo }));
+  }
+
+  async autorizarCorreoTrabajador(id: number, correo: string, autorizado: boolean) {
+    await this.csrf();
+    return firstValueFrom(this.http.put<Trabajador>('/api/trabajadores/' + id + '/correo/autorizacion', { correo, autorizado }));
+  }
+
   listarTrabajadores() {
     return firstValueFrom(this.http.get<Trabajador[]>('/api/trabajadores'));
+  }
+
+  sugerirTrabajadores(termino: string, pagina: number, idEmpresa: number | null) {
+    return this.http.get<SugerenciasTrabajadores>('/api/trabajadores/sugerencias', {
+      params: { termino, pagina, ...(idEmpresa !== null && { idEmpresa }) }
+    });
   }
 
   consultarTrabajador(id: number) {

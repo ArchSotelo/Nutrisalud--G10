@@ -18,6 +18,10 @@ export class Trabajadores implements OnInit {
   readonly errorEmpresas = signal('');
   private readonly trabajadores = signal<Trabajador[]>([]);
   readonly detalle = signal<Trabajador | null>(null);
+  readonly errorCorreo = signal('');
+  readonly avisoCorreo = signal('');
+  readonly procesandoCorreo = signal(false);
+  readonly accionCorreo = signal<'verificar' | 'autorizar' | 'retirar' | null>(null);
   readonly seleccionado = signal<Trabajador | null>(null);
   readonly ocupado = signal(false);
   readonly error = signal('');
@@ -67,9 +71,33 @@ export class Trabajadores implements OnInit {
 
   ver(id: number, dialogo: HTMLDialogElement) {
     return this.operar(async () => {
+      this.errorCorreo.set(''); this.avisoCorreo.set('');
       this.detalle.set(await this.api.consultarTrabajador(id));
       dialogo.showModal();
     });
+  }
+
+  confirmarCambioCorreo(accion: 'verificar' | 'autorizar' | 'retirar', dialogo: HTMLDialogElement) {
+    if (!this.detalle() || this.procesandoCorreo()) return;
+    this.errorCorreo.set(''); this.avisoCorreo.set(''); this.accionCorreo.set(accion);
+    dialogo.showModal();
+  }
+
+  async actualizarCorreo(dialogo: HTMLDialogElement) {
+    const trabajador = this.detalle();
+    const accion = this.accionCorreo();
+    if (!trabajador || !accion || this.procesandoCorreo()) return;
+    this.procesandoCorreo.set(true); this.errorCorreo.set(''); this.avisoCorreo.set('');
+    try {
+      const actualizado = accion === 'verificar'
+        ? await this.api.verificarCorreoTrabajador(trabajador.idTrabajador, trabajador.correo)
+        : await this.api.autorizarCorreoTrabajador(trabajador.idTrabajador, trabajador.correo, accion === 'autorizar');
+      this.detalle.set(actualizado);
+      this.trabajadores.update(filas => filas.map(fila => fila.idTrabajador === actualizado.idTrabajador ? actualizado : fila));
+      this.avisoCorreo.set(accion === 'verificar' ? 'Correo marcado como verificado.' : accion === 'autorizar' ? 'Autorización registrada.' : 'Autorización retirada.');
+      dialogo.close();
+    } catch (error) { this.errorCorreo.set(mensajeError(error)); }
+    finally { this.procesandoCorreo.set(false); }
   }
 
   confirmarEliminacion(trabajador: Trabajador, dialogo: HTMLDialogElement) {

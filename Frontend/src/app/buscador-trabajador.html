@@ -1,0 +1,74 @@
+<div #selector class="selector-trabajador" (focusout)="salir($event, selector)">
+  @if (seleccionado(); as trabajador) {
+    <span class="etiqueta">Trabajador</span>
+    <div class="seleccionado">
+      <div>
+        <strong>{{ trabajador.nombres }} {{ trabajador.apellidos }}</strong>
+        <small>{{ documento(trabajador) }} · {{ trabajador.empresa }}</small>
+      </div>
+      <button #campo type="button" class="secondary" [disabled]="deshabilitado()" (click)="cambiar()">
+        {{ opcional() ? 'Quitar filtro' : 'Cambiar' }}
+      </button>
+    </div>
+  } @else {
+    @let pagina = resultados();
+    @let mostrarOpciones = abierto() && !!pagina?.trabajadores?.length;
+    <label [for]="idCampo()">Trabajador</label>
+    <input #campo [id]="idCampo()" type="search" role="combobox" autocomplete="off" maxlength="100"
+      aria-autocomplete="list" [attr.aria-required]="!opcional()" [attr.aria-expanded]="mostrarOpciones"
+      [attr.aria-controls]="mostrarOpciones ? idCampo() + '-opciones' : null"
+      [attr.aria-activedescendant]="mostrarOpciones && activo() >= 0 ? idCampo() + '-opcion-' + activo() : null"
+      [attr.aria-describedby]="idCampo() + '-ayuda'" placeholder="Documento o apellido"
+      [value]="termino()" [disabled]="deshabilitado()"
+      (input)="escribir(campo.value)" (focus)="abierto.set(true)" (click)="abierto.set(true)" (keydown)="navegar($event)">
+    <small class="ayuda" [id]="idCampo() + '-ayuda'">
+      @if (opcional()) { Deja el campo vacío para consultar a todos los trabajadores. }
+      @else { Busca por el inicio del documento o por el apellido. Con 1 o 2 caracteres, la coincidencia es exacta. }
+    </small>
+    @if (abierto()) {
+      @if (cargando()) {
+        <p class="ayuda" role="status">Buscando trabajadores…</p>
+      } @else if (error()) {
+        <p class="notice error" role="alert">{{ error() }}</p>
+        <button type="button" class="secondary" (click)="reintentar()">Reintentar búsqueda</button>
+      } @else if (pagina && pagina.trabajadores.length) {
+        <div class="coincidencias">
+          <ul #lista role="listbox" aria-label="Trabajadores encontrados" [id]="idCampo() + '-opciones'">
+            @for (trabajador of pagina.trabajadores; track trabajador.idTrabajador; let indice = $index) {
+              <li role="option" [id]="idCampo() + '-opcion-' + indice"
+                  [attr.aria-selected]="indice === activo()" (mousedown)="$event.preventDefault()" (click)="elegir(trabajador)">
+                <strong>{{ trabajador.nombres }} {{ trabajador.apellidos }}</strong>
+                <small>{{ documento(trabajador) }} · {{ trabajador.empresa }}</small>
+              </li>
+            }
+          </ul>
+          <div class="paginacion">
+            <div class="resumen" role="status">
+              <strong>{{ pagina.totalTrabajadores }} {{ pagina.totalTrabajadores === 1 ? 'coincidencia' : 'coincidencias' }}</strong>
+              @if (pagina.totalPaginas > 1) {
+                <span>Página {{ pagina.pagina }} de {{ pagina.totalPaginas }}</span>
+              }
+            </div>
+            @if (pagina.totalPaginas > 1) {
+              <div class="navegacion" role="group" aria-label="Páginas de trabajadores">
+                <button type="button" class="secondary pagina-boton" aria-label="Anterior" title="Página anterior"
+                  [disabled]="pagina.pagina <= 1" (click)="paginar(pagina.pagina - 1)">
+                  <span class="flecha anterior" aria-hidden="true"></span>
+                </button>
+                <button type="button" class="secondary pagina-boton" aria-label="Siguiente" title="Página siguiente"
+                  [disabled]="pagina.pagina >= pagina.totalPaginas" (click)="paginar(pagina.pagina + 1)">
+                  <span class="flecha siguiente" aria-hidden="true"></span>
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      } @else if (pagina) {
+        <p class="ayuda" role="status">No se encontraron trabajadores en esta página.</p>
+        @if (pagina.pagina > 1) {
+          <button type="button" class="secondary" (click)="paginar(1)">Volver a la primera página</button>
+        }
+      }
+    }
+  }
+</div>

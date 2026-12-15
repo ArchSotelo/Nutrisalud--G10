@@ -1,9 +1,10 @@
 import { DatePipe, DecimalPipe, formatDate, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { AnalisisGrupal } from './analisis-grupal';
-import { Api, clasificaciones, DashboardEvaluaciones, FiltrosDashboard, Empresa, Imc, mensajeError, Salto, Trabajador } from './api';
+import { Api, clasificaciones, DashboardEvaluaciones, documentoTrabajador, FiltrosDashboard, Empresa, Imc, mensajeError, Salto, TrabajadorSugerido } from './api';
+import { BuscadorTrabajador } from './buscador-trabajador';
 import { generarReporteImc } from './reporte-imc-pdf';
 import { generarReporteSalto } from './reporte-salto-pdf';
 import { GraficoEvolucion } from './grafico-evolucion';
@@ -14,7 +15,7 @@ type FilaHistorial = ({ tipo: 'imc'; registro: Imc } | { tipo: 'salto'; registro
 
 @Component({
   selector: 'app-historial',
-  imports: [FormsModule, DatePipe, DecimalPipe, NgTemplateOutlet, GraficoEvolucion, AnalisisGrupal],
+  imports: [FormsModule, DatePipe, DecimalPipe, NgTemplateOutlet, GraficoEvolucion, AnalisisGrupal, BuscadorTrabajador],
   templateUrl: './historial.html',
   styleUrl: './historial.css'
 })
@@ -23,10 +24,9 @@ export class Historial implements OnInit {
   private readonly api = inject(Api);
   readonly errorPdf = signal('');
   private readonly ruta = inject(ActivatedRoute);
-  readonly trabajadores = signal<Trabajador[]>([]);
   readonly empresas = signal<Empresa[]>([]);
   readonly idEmpresa = signal<number | null>(null);
-  readonly busquedaTrabajador = signal('');
+  readonly trabajador = signal<TrabajadorSugerido | null>(null);
   readonly consulta = signal<DashboardEvaluaciones | null>(null);
   readonly consultaGrupal = computed(() => {
     const consulta = this.consulta();
@@ -38,18 +38,11 @@ export class Historial implements OnInit {
   readonly error = signal('');
   readonly ocupado = signal(false);
   readonly clasificaciones = clasificaciones;
-  readonly trabajadoresFiltrados = computed(() => {
-    const empresa = this.idEmpresa();
-    const terminos = normalizarBusqueda(this.busquedaTrabajador()).trim().split(/\s+/).filter(Boolean);
-    return this.trabajadores().filter(trabajador => {
-      if (empresa !== null && trabajador.idEmpresa !== empresa) return false;
-      const datos = normalizarBusqueda(
-        `${trabajador.nombres} ${trabajador.apellidos} ${trabajador.tipoDocumento} ${trabajador.nroDocumento}`);
-      return terminos.every(termino => datos.includes(termino));
-    });
-  });
   readonly empresaAplicada = computed(() => this.empresas().find(empresa => empresa.idEmpresa === this.consulta()?.idEmpresa));
-  readonly persona = computed(() => this.trabajadores().find(t => t.idTrabajador === this.consulta()?.idTrabajador));
+  readonly persona = computed(() => {
+    const trabajador = this.trabajador();
+    return trabajador?.idTrabajador === this.consulta()?.idTrabajador ? trabajador : null;
+  });
   readonly pagina = signal(1);
   readonly porPagina = 6;
   readonly totalPaginas = computed(() => Math.max(1, Math.ceil(this.historial().length / this.porPagina)));
@@ -68,21 +61,23 @@ export class Historial implements OnInit {
   readonly categorias = computed(() => (['BAJO_PESO', 'NORMAL', 'SOBREPESO', 'OBESIDAD'] as const).map(categoria => ({
     codigo: categoria, etiqueta: this.clasificaciones[categoria], cantidad: this.imcs().filter(f => f.tipo === 'imc' && f.registro.clasificacion === categoria).length
   })));
-  idTrabajador: number | null = null;
   tipo: FiltroEvaluacion = 'AMBAS';
   periodo = 'completo';
   desde = '';
   hasta = '';
 
   async ngOnInit() {
-    await this.operar(async () => {
-      const [trabajadores, empresas] = await Promise.all([this.api.listarTrabajadores(), this.api.listarEmpresas()]);
-      this.trabajadores.set(trabajadores);
-      this.empresas.set(empresas);
-    });
     const id = Number(this.ruta.snapshot.queryParamMap.get('trabajador'));
-    if (this.trabajadores().some(persona => persona.idTrabajador === id)) {
-      this.idTrabajador = id;
+    await this.operar(async () => {
+      const empresas = await this.api.listarEmpresas();
+      this.empresas.set(empresas);
+      if (Number.isSafeInteger(id) && id > 0) {
+        const trabajador = await this.api.consultarTrabajador(id);
+        const empresa = empresas.find(fila => fila.idEmpresa === trabajador.idEmpresa);
+        this.trabajador.set({ ...trabajador, empresa: empresa?.razonSocial ?? `Empresa ${trabajador.idEmpresa}` });
+      }
+    });
+    if (this.trabajador()) {
       const tipo = this.ruta.snapshot.queryParamMap.get('tipo');
       if (tipo === 'imc') this.tipo = 'IMC';
       if (tipo === 'salto') this.tipo = 'SALTO_VERTICAL';
@@ -92,24 +87,12 @@ export class Historial implements OnInit {
 
   cambiarEmpresa(empresa: number | null) {
     this.idEmpresa.set(empresa);
-    if (empresa !== null && !this.trabajadores().some(trabajador =>
-      trabajador.idTrabajador === this.idTrabajador && trabajador.idEmpresa === empresa)) {
-      this.idTrabajador = null;
-    }
+    if (empresa !== null && this.trabajador()?.idEmpresa !== empresa) this.trabajador.set(null);
     this.actualizar();
   }
 
-  cambiarBusquedaTrabajador(termino: string) {
-    this.busquedaTrabajador.set(termino);
-    if (this.idTrabajador !== null &&
-        !this.trabajadoresFiltrados().some(trabajador => trabajador.idTrabajador === this.idTrabajador)) {
-      this.idTrabajador = null;
-      this.actualizar();
-    }
-  }
-
   hayFiltros() {
-    return this.idEmpresa() !== null || this.idTrabajador !== null ||
+    return this.idEmpresa() !== null || this.trabajador() !== null ||
       this.tipo !== 'AMBAS' || Boolean(this.desde || this.hasta);
   }
 
@@ -131,10 +114,11 @@ export class Historial implements OnInit {
     }
   }
 
-  limpiarFiltros() {
-    this.idEmpresa.set(null); this.busquedaTrabajador.set(''); this.idTrabajador = null;
+  limpiarFiltros(filtros: NgForm) {
+    this.idEmpresa.set(null); this.trabajador.set(null);
     this.tipo = 'AMBAS'; this.periodo = 'completo';
     this.desde = ''; this.hasta = ''; this.error.set(''); this.limpiarResultados();
+    filtros.resetForm({ empresa: null, trabajador: null, tipo: this.tipo, periodo: this.periodo, desde: '', hasta: '' });
   }
 
   aplicar() {
@@ -147,7 +131,7 @@ export class Historial implements OnInit {
     return this.operar(async () => {
       this.limpiarResultados();
       this.consulta.set(await this.api.filtrarEvaluaciones({
-        idEmpresa: this.idEmpresa(), idTrabajador: this.idTrabajador, tipo: this.tipo,
+        idEmpresa: this.idEmpresa(), idTrabajador: this.trabajador()?.idTrabajador ?? null, tipo: this.tipo,
         desde: this.desde || null, hasta: this.hasta || null
       }));
     });
@@ -166,8 +150,7 @@ export class Historial implements OnInit {
   abrirPdf(fila: FilaHistorial) {
     this.errorPdf.set('');
     try {
-      const trabajador = this.trabajadores().find(t => t.idTrabajador === fila.registro.idTrabajador);
-      const documento = trabajador ? `${trabajador.tipoDocumento} ${trabajador.nroDocumento}` : 'Sin información';
+      const documento = documentoTrabajador(fila.registro.trabajador);
       const pdf = fila.tipo === 'imc'
         ? generarReporteImc(fila.registro, documento, this.clasificaciones[fila.registro.clasificacion])
         : generarReporteSalto(fila.registro, documento);
@@ -198,10 +181,6 @@ export class Historial implements OnInit {
       this.ocupado.set(false);
     }
   }
-}
-
-function normalizarBusqueda(texto: string): string {
-  return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
 
 function filaHistorial(registro: Imc | Salto): FilaHistorial {

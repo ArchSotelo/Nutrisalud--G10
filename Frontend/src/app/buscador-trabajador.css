@@ -1,0 +1,29 @@
+:host { display: block; }
+.selector-trabajador { display: grid; gap: 5px; }
+.etiqueta { font-size: .9rem; font-weight: 650; }
+.ayuda, small { color: var(--muted); font-size: .82rem; }
+p.ayuda { margin: 4px 0; }
+.seleccionado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--field-border); border-radius: 8px; }
+.seleccionado small, li small { display: block; overflow-wrap: anywhere; }
+.coincidencias { border: 1px solid var(--field-border); border-radius: 8px; min-width: 0; }
+ul { max-height: 240px; overflow: auto; list-style: none; padding: 0; margin: 0; }
+li { padding: 8px 12px; cursor: pointer; overflow-wrap: anywhere; }
+li + li { border-top: 1px solid var(--border); }
+li:hover, li[aria-selected="true"] { background: var(--mint); }
+.paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 7px 7px;
+  background: var(--canvas);
+}
+.resumen { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: .8rem; }
+.resumen span { color: var(--muted); }
+.navegacion { display: flex; flex: none; gap: 4px; }
+.pagina-boton { display: grid; place-items: center; width: 44px; padding: 0; }
+.flecha { width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; }
+.flecha.anterior { transform: rotate(135deg); }
+.flecha.siguiente { transform: rotate(-45deg); }

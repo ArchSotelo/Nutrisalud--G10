@@ -1,4 +1,5 @@
 .titulo-evolucion { margin: 18px 0 0; }
+.filtros-dashboard .form-grid { align-items: start; }
 .base-grupal { margin: 5px 0 14px; }
 .dashboard-metricas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 180px),1fr)); gap:14px; margin:16px 0; }
 .dashboard-metricas .panel,.dashboard-graficos .panel { margin:0; }

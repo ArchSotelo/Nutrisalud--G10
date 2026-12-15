@@ -3,20 +3,21 @@ import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Api, clasificaciones, Imc, mensajeError, Trabajador } from './api';
+import { Api, clasificaciones, documentoTrabajador, Imc, mensajeError, TrabajadorSugerido } from './api';
+import { BuscadorTrabajador } from './buscador-trabajador';
 import { generarReporteImc } from './reporte-imc-pdf';
 import { CorreoEvaluacion } from './correo-evaluacion';
 
 @Component({
   selector: 'app-evaluacion-imc',
-  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, CorreoEvaluacion],
+  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, CorreoEvaluacion, BuscadorTrabajador],
   templateUrl: './evaluacion-imc.html',
   styleUrl: './evaluacion-imc.css'
 })
 export class EvaluacionImc implements OnInit {
   private readonly api = inject(Api);
   readonly clasificaciones = clasificaciones;
-  readonly trabajadores = signal<Trabajador[]>([]);
+  readonly documento = documentoTrabajador;
   readonly recientes = signal<Imc[]>([]);
   readonly historial = signal<Imc[]>([]);
   readonly resultado = signal<Imc | null>(null);
@@ -45,9 +46,8 @@ export class EvaluacionImc implements OnInit {
     const resultados = adicional && !recientes.some(fila => fila.idImc === adicional.idImc)
       ? [adicional, ...recientes] : recientes;
     return resultados.filter(fila => {
-      const trabajador = this.trabajadores().find(persona => persona.idTrabajador === fila.idTrabajador);
       const coincideTexto = !termino || this.normalizar([fila.trabajador.nombres, fila.trabajador.apellidos,
-        trabajador?.nroDocumento, trabajador?.tipoDocumento, fila.idImc].join(' ')).includes(termino);
+        this.documento(fila.trabajador), fila.idImc].join(' ')).includes(termino);
       const dia = formatDate(fila.fechaEvaluacion, 'yyyy-MM-dd', 'en-US', '-0500');
       return coincideTexto && (!categoria || fila.clasificacion === categoria)
         && (!this.ultimos30Dias() || (dia >= desde && dia <= hoy));
@@ -76,7 +76,7 @@ export class EvaluacionImc implements OnInit {
       && (fila.fechaEvaluacion < resultado.fechaEvaluacion
         || (fila.fechaEvaluacion === resultado.fechaEvaluacion && fila.idImc < resultado.idImc))) ?? null;
   });
-  idTrabajador: number | null = null;
+  trabajador: TrabajadorSugerido | null = null;
   peso: number | null = null;
   talla: number | null = null;
   observaciones = '';
@@ -84,16 +84,7 @@ export class EvaluacionImc implements OnInit {
   readonly previa = signal<{ valor: number; clasificacion: Imc['clasificacion'] } | null>(null);
 
   ngOnInit() {
-    void this.cargarTrabajadores();
     void this.cargarRecientes();
-  }
-
-  async cargarTrabajadores() {
-    try {
-      this.trabajadores.set(await this.api.listarTrabajadores());
-    } catch (error) {
-      this.error.set(mensajeError(error));
-    }
   }
 
   async cargarRecientes() {
@@ -111,7 +102,7 @@ export class EvaluacionImc implements OnInit {
     this.errorHistorial.set('');
     this.aviso.set('');
     this.error.set('');
-    if (form.invalid || this.idTrabajador === null || this.peso === null || this.talla === null
+    if (form.invalid || this.trabajador === null || this.peso === null || this.talla === null
       || !this.medidaValida(this.peso) || !this.medidaValida(this.talla)) {
       this.previa.set(null);
       return;
@@ -124,11 +115,11 @@ export class EvaluacionImc implements OnInit {
   }
 
   limpiar(form: NgForm) {
-    this.idTrabajador = null;
+    this.trabajador = null;
     this.peso = null;
     this.talla = null;
     this.observaciones = '';
-    form.resetForm({ idTrabajador: null, peso: null, talla: null, observaciones: '' });
+    form.resetForm({ trabajador: null, peso: null, talla: null, observaciones: '' });
     this.previa.set(null);
     this.resultado.set(null);
     this.historial.set([]);
@@ -138,14 +129,14 @@ export class EvaluacionImc implements OnInit {
   }
 
   async guardar(form: NgForm) {
-    if (this.ocupado() || form.invalid || !this.previa() || this.idTrabajador === null
+    if (this.ocupado() || form.invalid || !this.previa() || this.trabajador === null
       || this.peso === null || this.talla === null || !this.medidaValida(this.peso) || !this.medidaValida(this.talla)) return;
     this.ocupado.set(true);
     this.error.set('');
     this.aviso.set('');
     try {
       const guardada = await this.api.registrarImc({
-        idTrabajador: this.idTrabajador, pesoKg: this.peso, tallaM: this.talla,
+        idTrabajador: this.trabajador.idTrabajador, pesoKg: this.peso, tallaM: this.talla,
         observaciones: this.observaciones.trim() || null
       });
       this.previa.set(null);
@@ -176,7 +167,7 @@ export class EvaluacionImc implements OnInit {
   abrirPdf(fila: Imc) {
     this.error.set('');
     try {
-      const url = URL.createObjectURL(generarReporteImc(fila, this.documento(fila.idTrabajador), this.clasificaciones[fila.clasificacion]));
+      const url = URL.createObjectURL(generarReporteImc(fila, this.documento(fila.trabajador), this.clasificaciones[fila.clasificacion]));
       const enlace = document.createElement('a');
       enlace.href = url;
       enlace.target = '_blank';
@@ -186,11 +177,6 @@ export class EvaluacionImc implements OnInit {
     } catch {
       this.error.set('No se pudo generar el PDF de la evaluación. Inténtalo nuevamente.');
     }
-  }
-
-  documento(idTrabajador: number) {
-    const persona = this.trabajadores().find(trabajador => trabajador.idTrabajador === idTrabajador);
-    return persona ? persona.tipoDocumento + ' ' + persona.nroDocumento : 'Sin información';
   }
 
   cambiarBusqueda(termino: string) {
