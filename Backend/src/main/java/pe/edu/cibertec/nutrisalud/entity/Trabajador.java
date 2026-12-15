@@ -125,6 +125,14 @@ public class Trabajador {
         return correoVerificado;
     }
 
+    public void verificarCorreo() {
+        correoVerificado = true;
+    }
+
+    public void establecerEnvioAutorizado(boolean autorizado) {
+        envioAutorizado = autorizado;
+    }
+
     public boolean isEnvioAutorizado() {
         return envioAutorizado;
     }

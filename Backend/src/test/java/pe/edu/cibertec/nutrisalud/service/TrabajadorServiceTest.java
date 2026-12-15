@@ -8,6 +8,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
+import org.springframework.web.server.ResponseStatusException;
 import pe.edu.cibertec.nutrisalud.controller.TrabajadorController;
 import pe.edu.cibertec.nutrisalud.dto.TrabajadorRequestDTO;
 import pe.edu.cibertec.nutrisalud.dto.TrabajadorResponseDTO;
@@ -45,6 +46,21 @@ class TrabajadorServiceTest {
     @BeforeEach
     void preparar() {
         servicio = new TrabajadorService(empresas, trabajadores, new TrabajadorMapper());
+    }
+
+    @Test
+    void registraYRetiraAutorizacionTrasVerificarCorreo() {
+        Trabajador trabajador = new Trabajador(empresa, TipoDocumento.DNI, "01234567", "Ana", "Torres", "ana@example.test", null, null, null);
+        when(trabajadores.buscarConBloqueoDeEscritura(1L)).thenReturn(Optional.of(trabajador));
+        when(empresa.getId()).thenReturn(7L);
+        assertThrows(ResponseStatusException.class, () -> servicio.actualizarAutorizacionCorreo(1L, "ana@example.test", true));
+        assertTrue(servicio.verificarCorreo(1L, "ana@example.test").correoVerificado());
+        assertTrue(servicio.actualizarAutorizacionCorreo(1L, "ana@example.test", true).envioAutorizado());
+        assertFalse(servicio.actualizarAutorizacionCorreo(1L, "ana@example.test", false).envioAutorizado());
+        trabajador.actualizarDatos(empresa, TipoDocumento.DNI, "01234567", "Ana", "Torres", "nuevo@example.test", null, null, null);
+        assertFalse(trabajador.isCorreoVerificado());
+        assertFalse(trabajador.isEnvioAutorizado());
+        assertThrows(ResponseStatusException.class, () -> servicio.verificarCorreo(1L, "ana@example.test"));
     }
 
     @Test

@@ -140,6 +140,8 @@ class EvaluacionImcMySqlTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(20))
                 .andExpect(jsonPath("$[0].trabajador.nombres").value("Ana"))
+                .andExpect(jsonPath("$[0].trabajador.tipoDocumento").value("DNI"))
+                .andExpect(jsonPath("$[0].trabajador.nroDocumento").value(DOCUMENTO))
                 .andExpect(jsonPath("$[0].fechaEvaluacion").value("2026-01-01T12:20:00Z"))
                 .andExpect(jsonPath("$[19].fechaEvaluacion").value("2026-01-01T12:01:00Z"));
     }

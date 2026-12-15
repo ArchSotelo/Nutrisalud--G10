@@ -25,13 +25,14 @@ public class DashboardController {
     }
 
     @GetMapping("/evaluaciones")
-    @Operation(summary = "Consultar resultados grupales por empresa",
+    @Operation(summary = "Filtrar evaluaciones por empresa, trabajador, fechas y tipo",
             description = "Las fechas desde y hasta se incluyen en la consulta y se interpretan en la zona horaria de Lima.")
     public DashboardEvaluacionesResponseDTO<?> consultar(
-            @RequestParam @Positive Long idEmpresa,
-            @RequestParam TipoEvaluacion tipo,
-            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate desde,
-            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate hasta) {
-        return servicio.consultar(idEmpresa, tipo, desde, hasta);
+            @RequestParam(required = false) @Positive Long idEmpresa,
+            @RequestParam(required = false) @Positive Long idTrabajador,
+            @RequestParam(defaultValue = "AMBAS") TipoEvaluacion tipo,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate hasta) {
+        return servicio.consultar(idEmpresa, idTrabajador, tipo, desde, hasta);
     }
 }

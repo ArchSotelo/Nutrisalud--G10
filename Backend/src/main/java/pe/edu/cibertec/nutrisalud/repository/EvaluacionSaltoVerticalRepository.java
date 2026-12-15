@@ -16,10 +16,13 @@ public interface EvaluacionSaltoVerticalRepository extends JpaRepository<Evaluac
 
     @Query("""
             select e from EvaluacionSaltoVertical e join fetch e.trabajador t
-            where t.empresa.id = :idEmpresa
-                and e.fechaEvaluacion >= :desde and e.fechaEvaluacion < :hastaExclusiva
+            where (:idEmpresa is null or t.empresa.id = :idEmpresa)
+                and (:idTrabajador is null or t.id = :idTrabajador)
+                and (:desde is null or e.fechaEvaluacion >= :desde)
+                and (:hastaExclusiva is null or e.fechaEvaluacion < :hastaExclusiva)
             order by e.fechaEvaluacion desc, e.id desc
             """)
-    List<EvaluacionSaltoVertical> buscarPorEmpresaYPeriodo(@Param("idEmpresa") Long idEmpresa,
+    List<EvaluacionSaltoVertical> filtrarEvaluaciones(@Param("idEmpresa") Long idEmpresa,
+            @Param("idTrabajador") Long idTrabajador,
             @Param("desde") LocalDateTime desde, @Param("hastaExclusiva") LocalDateTime hastaExclusiva);
 }

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.*;
@@ -55,6 +56,29 @@ class TrabajadorMySqlTest {
             jdbc.update("DELETE FROM trabajador WHERE id_empresa = ?", empresaId);
             jdbc.update("DELETE FROM empresa WHERE id_empresa = ?", empresaId);
         }
+    }
+
+    @Test
+    void medicoVerificaYAutorizaSoloElCorreoActual() throws Exception {
+        Long id = crearTrabajador("01234567");
+        String correo = "{\"correo\":\"ana@example.test\"}";
+        String autorizar = "{\"correo\":\"ana@example.test\",\"autorizado\":true}";
+        mvc.perform(put("/api/trabajadores/{id}/correo/autorizacion", id).with(user("medico").roles("MEDICO"))
+                .with(csrfEnEncabezado()).contentType(APPLICATION_JSON).content(autorizar)).andExpect(status().isConflict());
+        mvc.perform(post("/api/trabajadores/{id}/correo/verificacion", id).with(user("medico").roles("MEDICO"))
+                .with(csrfEnEncabezado()).contentType(APPLICATION_JSON).content(correo))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.correoVerificado").value(true));
+        mvc.perform(put("/api/trabajadores/{id}/correo/autorizacion", id).with(user("medico").roles("MEDICO"))
+                .with(csrfEnEncabezado()).contentType(APPLICATION_JSON).content(autorizar))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.envioAutorizado").value(true));
+        ejecutar(put("/api/trabajadores/{id}", id).contentType(APPLICATION_JSON)
+                .content(solicitud(empresaId, "DNI", "\"01234567\"", "nuevo@example.test")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.correoVerificado").value(false))
+                .andExpect(jsonPath("$.envioAutorizado").value(false));
+        ejecutar(post("/api/trabajadores/{id}/correo/verificacion", id).contentType(APPLICATION_JSON).content(correo))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/trabajadores/{id}/correo/verificacion", id).with(csrfEnEncabezado())
+                .contentType(APPLICATION_JSON).content(correo)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -324,6 +348,99 @@ class TrabajadorMySqlTest {
         ejecutar(get("/api/trabajadores/buscar").param("apellido", "  "))
                 .andExpect(status().isBadRequest());
         ejecutar(get("/api/trabajadores/buscar").param("apellido", "Torres").param("nroDocumento", "01234567"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void paginaSugerenciasDeApellidoEnUnDirectorioConMasDeMilTrabajadores() throws Exception {
+        List<Object[]> datos = IntStream.range(0, 1025)
+                .mapToObj(indice -> new Object[]{empresaId, "07%06d".formatted(indice)})
+                .toList();
+        jdbc.batchUpdate("""
+                INSERT INTO trabajador (id_empresa, nro_documento, nombres, apellidos, correo)
+                VALUES (?, ?, 'Ana', 'García Paginada', 'paginacion@example.test')
+                """, datos);
+
+        mvc.perform(get("/api/trabajadores/sugerencias").param("termino", "garcia paginada")
+                        .with(user("medico").roles("MEDICO")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pagina").value(1))
+                .andExpect(jsonPath("$.totalPaginas").value(52))
+                .andExpect(jsonPath("$.totalTrabajadores").value(1025))
+                .andExpect(jsonPath("$.trabajadores.length()").value(20))
+                .andExpect(jsonPath("$.trabajadores[0].nroDocumento").value("07000000"))
+                .andExpect(jsonPath("$.trabajadores[0].empresa").value("Empresa HU01"))
+                .andExpect(jsonPath("$.trabajadores[0].correo").doesNotExist())
+                .andExpect(jsonPath("$.trabajadores[19].nroDocumento").value("07000019"));
+
+        ejecutar(get("/api/trabajadores/sugerencias").param("termino", "garcia paginada").param("pagina", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trabajadores[0].nroDocumento").value("07000020"));
+        ejecutar(get("/api/trabajadores/sugerencias").param("termino", "garcia paginada").param("pagina", "52"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trabajadores.length()").value(5))
+                .andExpect(jsonPath("$.trabajadores[4].nroDocumento").value("07001024"));
+    }
+
+    @Test
+    void sugierePorInicioDelDocumentoConCerosInicialesOLetras() throws Exception {
+        crearTrabajador("01234567");
+        assertEquals(201, registrar(solicitud(empresaId, "PASAPORTE", "\"AB12345\"", "pasaporte@example.test")));
+        assertEquals(201, registrar(solicitud(empresaId, "PASAPORTE", "\"AB\"", "corto@example.test")));
+
+        ejecutar(get("/api/trabajadores/sugerencias").param("termino", "0123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trabajadores.length()").value(1))
+                .andExpect(jsonPath("$.trabajadores[0].nroDocumento").value("01234567"));
+        ejecutar(get("/api/trabajadores/sugerencias").param("termino", "ab1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trabajadores[0].tipoDocumento").value("PASAPORTE"))
+                .andExpect(jsonPath("$.trabajadores[0].nroDocumento").value("AB12345"));
+        ejecutar(get("/api/trabajadores/sugerencias").param("termino", "ab"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trabajadores.length()").value(1))
+                .andExpect(jsonPath("$.trabajadores[0].nroDocumento").value("AB"));
+        ejecutar(get("/api/trabajadores/sugerencias").param("termino", "sin coincidencias"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trabajadores").isEmpty());
+    }
+
+    @Test
+    void limitaLasSugerenciasYElConteoALaEmpresaParaAmbasClasesDeBusqueda() throws Exception {
+        String rucOtraEmpresa = "00000000992";
+        jdbc.update("INSERT INTO empresa (razon_social, ruc) VALUES ('Empresa externa', ?)", rucOtraEmpresa);
+        Long otraEmpresa = jdbc.queryForObject("SELECT id_empresa FROM empresa WHERE ruc = ?", Long.class, rucOtraEmpresa);
+        try {
+            jdbc.batchUpdate("""
+                    INSERT INTO trabajador (id_empresa, nro_documento, nombres, apellidos, correo)
+                    VALUES (?, ?, 'Ana', 'García', 'filtro@example.test')
+                    """, List.of(new Object[]{empresaId, "01234567"}, new Object[]{otraEmpresa, "01234568"}));
+
+            for (String termino : List.of("0123456", "garcia")) {
+                ejecutar(get("/api/trabajadores/sugerencias").param("termino", termino)
+                                .param("idEmpresa", empresaId.toString()))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.totalTrabajadores").value(1))
+                        .andExpect(jsonPath("$.totalPaginas").value(1))
+                        .andExpect(jsonPath("$.trabajadores.length()").value(1))
+                        .andExpect(jsonPath("$.trabajadores[0].nroDocumento").value("01234567"))
+                        .andExpect(jsonPath("$.trabajadores[0].idEmpresa").value(empresaId));
+            }
+            ejecutar(get("/api/trabajadores/sugerencias").param("termino", "gar%"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.trabajadores").isEmpty());
+            ejecutar(get("/api/trabajadores/sugerencias").param("termino", "garcia"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.totalTrabajadores").value(2));
+        } finally {
+            jdbc.update("DELETE FROM trabajador WHERE id_empresa = ?", otraEmpresa);
+            jdbc.update("DELETE FROM empresa WHERE id_empresa = ?", otraEmpresa);
+        }
+    }
+
+    @Test
+    void rechazaSugerenciasSinTerminoValidoOSinPaginaPositiva() throws Exception {
+        ejecutar(get("/api/trabajadores/sugerencias").param("termino", "    "))
+                .andExpect(status().isBadRequest());
+        ejecutar(get("/api/trabajadores/sugerencias").param("termino", "torres").param("pagina", "0"))
                 .andExpect(status().isBadRequest());
     }
 

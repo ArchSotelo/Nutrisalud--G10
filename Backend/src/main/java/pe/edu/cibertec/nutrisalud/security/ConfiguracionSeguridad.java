@@ -82,6 +82,8 @@ public class ConfiguracionSeguridad {
                         .requestMatchers("/api/empresas", "/api/empresas/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, TRABAJADORES).hasAnyRole("ADMIN", "MEDICO")
                         .requestMatchers(HttpMethod.POST, "/api/trabajadores").hasAnyRole("ADMIN", "MEDICO")
+                        .requestMatchers(HttpMethod.POST, "/api/trabajadores/*/correo/verificacion").hasAnyRole("ADMIN", "MEDICO")
+                        .requestMatchers(HttpMethod.PUT, "/api/trabajadores/*/correo/autorizacion").hasAnyRole("ADMIN", "MEDICO")
                         .requestMatchers(TRABAJADORES).hasRole("ADMIN")
                         .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/dashboard/evaluaciones").hasRole("MEDICO")

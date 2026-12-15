@@ -106,6 +106,70 @@ class DashboardMySqlTest {
                         .param("idEmpresa", empresa.toString()).param("tipo", "IMC")
                         .param("desde", "2026-12-02").param("hasta", DIA))
                 .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/dashboard/evaluaciones").param("idTrabajador", Long.toString(Long.MAX_VALUE)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void filtraPorEmpresaTrabajadorOTipoSinExigirOtrosCriterios() throws Exception {
+        guardarImc(primera, "2026-12-01 05:00:00.000100", 88, 22, "NORMAL");
+        guardarSalto(primera, "2026-12-01 05:00:00.000200", 40, 3544);
+        guardarImc(segundo, "2026-12-02 05:00:00", 100, 25, "SOBREPESO");
+        guardarSalto(externo, "2026-12-01 05:00:00", 50, 4151);
+
+        mvc.perform(get("/api/dashboard/evaluaciones").param("idEmpresa", empresa.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipo").value("AMBAS"))
+                .andExpect(jsonPath("$.totalEvaluaciones").value(3))
+                .andExpect(jsonPath("$.totalTrabajadores").value(2))
+                .andExpect(jsonPath("$.evaluaciones[*].idTrabajador")
+                        .value(contains(segundo.intValue(), primera.intValue(), primera.intValue())))
+                .andExpect(jsonPath("$.evaluaciones[1].alturaSaltoCm").value(40.0))
+                .andExpect(jsonPath("$.evaluaciones[2].imc").value(22.0));
+
+        mvc.perform(get("/api/dashboard/evaluaciones").param("idTrabajador", primera.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.idTrabajador").value(primera))
+                .andExpect(jsonPath("$.totalEvaluaciones").value(2))
+                .andExpect(jsonPath("$.evaluaciones[0].alturaSaltoCm").value(40.0))
+                .andExpect(jsonPath("$.evaluaciones[1].imc").value(22.0));
+
+        mvc.perform(get("/api/dashboard/evaluaciones").param("tipo", "SALTO_VERTICAL"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.evaluaciones[*].alturaSaltoCm").value(contains(40.0, 50.0)));
+    }
+
+    @Test
+    void filtraPorFechaConLimitesOpcionalesEnHoraDeLima() throws Exception {
+        guardarImc(primera, "2026-12-01 04:59:59.999999", 88, 22, "NORMAL");
+        guardarSalto(externo, "2026-12-01 05:00:00", 40, 3544);
+        guardarImc(segundo, "2026-12-02 05:00:00", 100, 25, "SOBREPESO");
+
+        mvc.perform(get("/api/dashboard/evaluaciones").param("desde", DIA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.evaluaciones[*].idTrabajador")
+                        .value(contains(segundo.intValue(), externo.intValue())));
+        mvc.perform(get("/api/dashboard/evaluaciones").param("hasta", DIA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.evaluaciones[*].idTrabajador")
+                        .value(contains(externo.intValue(), primera.intValue())));
+    }
+
+    @Test
+    void combinaTodosLosFiltrosYDevuelveVacioSiNoCoinciden() throws Exception {
+        guardarImc(primera, "2026-12-01 06:00:00", 88, 22, "NORMAL");
+        guardarSalto(primera, "2026-12-01 05:00:00", 40, 3544);
+        guardarSalto(primera, "2026-12-02 05:00:00", 50, 4151);
+        guardarSalto(segundo, "2026-12-01 18:00:00", 30, 2937);
+        guardarSalto(externo, "2026-12-01 19:00:00", 50, 4151);
+
+        mvc.perform(consulta("SALTO_VERTICAL").param("idTrabajador", primera.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.evaluaciones[*].alturaSaltoCm").value(contains(40.0)));
+        mvc.perform(consulta("SALTO_VERTICAL").param("idTrabajador", externo.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalEvaluaciones").value(0))
+                .andExpect(jsonPath("$.evaluaciones").isEmpty());
     }
 
     @Test
