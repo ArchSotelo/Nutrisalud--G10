@@ -1,0 +1,10 @@
+.panel { height: 100%; margin: 0; }
+svg { display: block; width: 100%; height: auto; max-height: 260px; }
+svg text { fill: var(--muted); font-size: 13px; }
+.guia { stroke: var(--border); }
+.rango, .leyenda-imc span { fill: var(--mint); background: var(--mint); }
+.linea { fill: none; stroke: var(--brand); stroke-width: 2.5; }
+.punto { fill: var(--brand); }
+.leyenda-imc { display: flex; align-items: center; gap: 6px; margin: 4px 0; color: var(--muted); font-size: .8rem; }
+.leyenda-imc span { width: 10px; height: 10px; border-radius: 2px; }
+.ayuda { margin: 6px 0 0; color: var(--muted); font-size: .8rem; }

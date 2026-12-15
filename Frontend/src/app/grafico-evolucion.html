@@ -1,0 +1,32 @@
+<section class="panel" [attr.aria-label]="titulo()">
+  <h2>{{ titulo() }}</h2>
+  @let puntos = puntosGraficados();
+  @if (puntos.length) {
+    @if (referenciaImc()) { <p class="leyenda-imc"><span aria-hidden="true"></span> Rango normal: 18,5 a menos de 25 kg/m²</p> }
+    <svg viewBox="0 0 460 190" role="img" [attr.aria-label]="titulo() + ', en ' + unidad() + ', por fecha de evaluación'">
+      @if (referenciaImc()) {
+        <rect x="50" [attr.y]="posicionY(25)" width="360" [attr.height]="posicionY(18.5) - posicionY(25)" class="rango"/>
+      }
+      <line x1="50" y1="25" x2="410" y2="25" class="guia"/>
+      <line x1="50" y1="155" x2="410" y2="155" class="guia"/>
+      <text x="45" y="17" text-anchor="end">{{ unidad() }}</text>
+      <text x="45" y="29" text-anchor="end">{{ escala().maximo }}</text>
+      <text x="45" y="159" text-anchor="end">{{ escala().minimo }}</text>
+      <polyline [attr.points]="linea()" class="linea" vector-effect="non-scaling-stroke"/>
+      @for (punto of puntos; track punto.id) {
+        <circle [attr.cx]="punto.x" [attr.cy]="punto.y" r="4" class="punto">
+          <title>{{ punto.fecha | date:'dd/MM/yyyy HH:mm':'-0500' }} · {{ punto.valor | number:'1.2-2' }} {{ unidad() }}</title>
+        </circle>
+      }
+      @if (puntos.length === 1) {
+        <text x="230" y="180" text-anchor="middle">{{ puntos[0].fecha | date:'dd/MM HH:mm':'-0500' }}</text>
+      } @else {
+        <text x="50" y="180">{{ puntos[0].fecha | date:'dd/MM HH:mm':'-0500' }}</text>
+        <text x="410" y="180" text-anchor="end">{{ puntos[puntos.length - 1].fecha | date:'dd/MM HH:mm':'-0500' }}</text>
+      }
+    </svg>
+    <p class="ayuda">{{ puntos.length }} de las evaluaciones más recientes de la consulta.</p>
+  } @else {
+    <p class="muted">No hay evaluaciones de este tipo para graficar con los filtros aplicados.</p>
+  }
+</section>

@@ -1,10 +1,11 @@
-import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
+import { DatePipe, DecimalPipe, formatDate, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { Api, clasificaciones, DashboardEvaluaciones, FiltrosDashboard, Empresa, Imc, mensajeError, Salto, Trabajador } from './api';
 import { generarReporteImc } from './reporte-imc-pdf';
 import { generarReporteSalto } from './reporte-salto-pdf';
+import { GraficoEvolucion } from './grafico-evolucion';
 
 type FiltroEvaluacion = FiltrosDashboard['tipo'];
 type FilaHistorial = ({ tipo: 'imc'; registro: Imc } | { tipo: 'salto'; registro: Salto }) &
@@ -12,7 +13,7 @@ type FilaHistorial = ({ tipo: 'imc'; registro: Imc } | { tipo: 'salto'; registro
 
 @Component({
   selector: 'app-historial',
-  imports: [FormsModule, DatePipe, DecimalPipe],
+  imports: [FormsModule, DatePipe, DecimalPipe, NgTemplateOutlet, GraficoEvolucion],
   templateUrl: './historial.html',
   styleUrl: './historial.css'
 })
@@ -50,25 +51,15 @@ export class Historial implements OnInit {
   readonly paginaActual = computed(() => Math.min(this.pagina(), this.totalPaginas()));
   readonly visibles = computed(() => this.historial().slice((this.paginaActual() - 1) * this.porPagina, this.paginaActual() * this.porPagina));
   readonly imcs = computed(() => this.historial().filter(f => f.tipo === 'imc'));
-  readonly puntosImc = computed(() => this.imcs().slice(0, 8).reverse());
-  readonly escalaImc = computed(() => {
-    const valores = this.puntosImc().map(fila => fila.valor);
-    return { minimo: Math.max(0, Math.floor((Math.min(18.5, ...valores) - 2) / 5) * 5),
-      maximo: Math.ceil((Math.max(25, ...valores) + 2) / 5) * 5 };
-  });
-  posicionX(indice: number): number {
-    const cantidad = this.puntosImc().length;
-    return cantidad === 1 ? 300 : 35 + indice * 530 / (cantidad - 1);
-  }
-  posicionY(valor: number): number {
-    const { minimo, maximo } = this.escalaImc();
-    return 160 - (valor - minimo) * 140 / (maximo - minimo);
-  }
-  readonly lineaImc = computed(() => this.puntosImc().map((fila, indice) =>
-    `${this.posicionX(indice)},${this.posicionY(fila.valor)}`).join(' '));
   readonly saltos = computed(() => this.historial().filter(f => f.tipo === 'salto'));
+  readonly puntosImc = computed(() => this.imcs().slice(0, 8).map(puntoEvolucion));
+  readonly puntosSalto = computed(() => this.saltos().slice(0, 8).map(puntoEvolucion));
   readonly ultimoImc = computed(() => this.imcs()[0]);
   readonly ultimoSalto = computed(() => this.saltos()[0]);
+  readonly variacionImc = computed(() => diferencia(this.ultimoImc()?.valor, this.imcs()[1]?.valor));
+  readonly variacionAltura = computed(() => diferencia(this.ultimoSalto()?.valor, this.saltos()[1]?.valor));
+  readonly variacionPotencia = computed(() => diferencia(
+    this.ultimoSalto()?.registro.indicadorRendimiento, this.saltos()[1]?.registro.indicadorRendimiento));
   readonly categorias = computed(() => (['BAJO_PESO', 'NORMAL', 'SOBREPESO', 'OBESIDAD'] as const).map(categoria => ({
     codigo: categoria, etiqueta: this.clasificaciones[categoria], cantidad: this.imcs().filter(f => f.tipo === 'imc' && f.registro.clasificacion === categoria).length
   })));
@@ -212,4 +203,12 @@ function filaHistorial(registro: Imc | Salto): FilaHistorial {
   return 'idImc' in registro
     ? { tipo: 'imc', registro, id: registro.idImc, valor: registro.imc, unidad: 'kg/m²' }
     : { tipo: 'salto', registro, id: registro.idSalto, valor: registro.alturaSaltoCm, unidad: registro.unidadAlturaSalto };
+}
+
+function puntoEvolucion(fila: FilaHistorial) {
+  return { id: fila.id, fecha: fila.registro.fechaEvaluacion, valor: fila.valor };
+}
+
+function diferencia(ultimo: number | undefined, anterior: number | undefined) {
+  return ultimo === undefined || anterior === undefined ? null : Math.round((ultimo - anterior) * 100) / 100;
 }

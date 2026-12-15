@@ -55,34 +55,71 @@
 
 @if (ocupado()) { <p class="muted" role="status">Consultando evaluaciones…</p> }
 
+@if (persona(); as trabajador) {
+  <h2 class="titulo-evolucion">Evolución de {{ trabajador.nombres }} {{ trabajador.apellidos }}</h2>
+}
 <div class="dashboard-metricas">
-  <div class="panel metric"><span>Evaluaciones</span><strong>{{ consulta()?.totalEvaluaciones ?? '—' }}</strong><small>{{ imcs().length }} de IMC · {{ saltos().length }} de salto</small></div>
-  <div class="panel metric"><span>Último IMC</span><strong>@if (ultimoImc(); as fila) { {{ fila.valor | number:'1.2-2' }} <small>kg/m²</small> } @else { — }</strong>@if (ultimoImc(); as fila) { @if (fila.tipo === 'imc') { <span class="insignia">{{ clasificaciones[fila.registro.clasificacion] }}</span> } }</div>
-  <div class="panel metric"><span>Altura de salto</span><strong>@if (ultimoSalto(); as fila) { {{ fila.valor | number:'1.2-2' }} <small>cm</small> } @else { — }</strong></div>
-  <div class="panel metric"><span>Potencia pico estimada</span><strong>@if (ultimoSalto(); as fila) { @if (fila.tipo === 'salto') { {{ fila.registro.indicadorRendimiento | number:'1.0-2' }} <small>W</small> } } @else { — }</strong></div>
+  <div class="panel metric">
+    <span>Evaluaciones</span>
+    <strong>{{ consulta()?.totalEvaluaciones ?? '—' }}</strong>
+    <small>{{ imcs().length }} de IMC · {{ saltos().length }} de salto</small>
+  </div>
+  @if (tipoAplicado() !== 'SALTO_VERTICAL') {
+    <div class="panel metric">
+      <span>Último IMC</span>
+      <strong>@if (ultimoImc(); as fila) { {{ fila.valor | number:'1.2-2' }} <small>kg/m²</small> } @else { — }</strong>
+      @if (ultimoImc(); as fila) { <span class="insignia">{{ clasificaciones[fila.registro.clasificacion] }}</span> }
+      @if (persona()) {
+        <ng-container *ngTemplateOutlet="variacion; context: { valor: variacionImc(), unidad: 'kg/m²' }"></ng-container>
+      }
+    </div>
+  }
+  @if (tipoAplicado() !== 'IMC') {
+    <div class="panel metric">
+      <span>Última altura de salto</span>
+      <strong>@if (ultimoSalto(); as fila) { {{ fila.valor | number:'1.2-2' }} <small>{{ fila.unidad }}</small> } @else { — }</strong>
+      @if (persona()) {
+        <ng-container *ngTemplateOutlet="variacion; context: { valor: variacionAltura(), unidad: 'cm' }"></ng-container>
+      }
+    </div>
+    <div class="panel metric">
+      <span>Última potencia pico estimada</span>
+      <strong>
+        @if (ultimoSalto(); as fila) {
+          {{ fila.registro.indicadorRendimiento | number:'1.2-2' }} <small>{{ fila.registro.unidadIndicadorRendimiento }}</small>
+        } @else { — }
+      </strong>
+      @if (persona()) {
+        <ng-container *ngTemplateOutlet="variacion; context: { valor: variacionPotencia(), unidad: 'W' }"></ng-container>
+      }
+    </div>
+  }
 </div>
-<div class="dashboard-graficos">
-  <section class="panel"><h2>{{ persona() ? 'Tendencia del IMC' : 'Resultados de IMC' }}</h2>
-    @if (puntosImc().length) {
-      <div class="leyenda-imc"><span></span> Rango normal 18.5–24.9 kg/m²</div>
-      <svg class="grafico-linea" viewBox="0 0 600 195" role="img" aria-label="Valores de IMC en orden cronológico, con referencia del rango normal">
-        <rect x="35" [attr.y]="posicionY(24.9)" width="530" [attr.height]="posicionY(18.5) - posicionY(24.9)" fill="#e1f3e9" />
-        <line x1="35" y1="160" x2="565" y2="160" stroke="#cbded6" />
-        <text x="2" y="24">{{ escalaImc().maximo }}</text><text x="2" y="164">{{ escalaImc().minimo }}</text>
-        <polyline [attr.points]="lineaImc()" fill="none" stroke="#167a59" stroke-width="2.5" vector-effect="non-scaling-stroke" />
-        @for (fila of puntosImc(); track fila.id; let i = $index) {
-          <circle [attr.cx]="posicionX(i)" [attr.cy]="posicionY(fila.valor)" r="4" fill="#167a59"><title>{{ fila.registro.fechaEvaluacion | date:'dd/MM/yyyy HH:mm':'-0500' }} · IMC {{ fila.valor | number:'1.2-2' }}</title></circle>
-        }
-        <text x="35" y="184">{{ puntosImc()[0].registro.fechaEvaluacion | date:'dd/MM HH:mm':'-0500' }}</text>
-        @if (puntosImc().length > 1) { <text x="565" y="184" text-anchor="end">{{ puntosImc()[puntosImc().length - 1].registro.fechaEvaluacion | date:'dd/MM HH:mm':'-0500' }}</text> }
-      </svg>
-      <p class="ayuda-grafico">Últimas {{ puntosImc().length }} evaluaciones de IMC en orden cronológico.</p>
-    } @else { <p class="muted">No hay resultados de IMC para mostrar.</p> }
-  </section>
-  <section class="panel"><h2>Clasificación del IMC</h2>
-    @if (imcs().length) { @for (categoria of categorias(); track categoria.etiqueta) { <div class="categoria"><div><span>{{ categoria.etiqueta }}</span><span>{{ categoria.cantidad }} · {{ 100 * categoria.cantidad / imcs().length | number:'1.0-0' }} %</span></div><div class="pista"><span [class.bajo-peso]="categoria.codigo === 'BAJO_PESO'" [class.normal]="categoria.codigo === 'NORMAL'" [class.sobrepeso]="categoria.codigo === 'SOBREPESO'" [class.obesidad]="categoria.codigo === 'OBESIDAD'" [style.width.%]="100 * categoria.cantidad / imcs().length"></span></div></div> } }
-    @else { <p class="muted">Sin clasificaciones para mostrar.</p> }
-  </section>
+
+<ng-template #variacion let-valor="valor" let-unidad="unidad">
+  <small class="variacion">Variación respecto a la evaluación anterior
+    @if (valor !== null) {
+      <b>{{ valor > 0 ? '+' : '' }}{{ valor | number:'1.2-2' }} {{ unidad }}</b>
+    } @else {
+      <span>Se requieren dos evaluaciones del mismo tipo.</span>
+    }
+  </small>
+</ng-template>
+
+<div class="dashboard-graficos" [class.graficos-individuales]="persona()">
+  @if (tipoAplicado() !== 'SALTO_VERTICAL') {
+    <app-grafico-evolucion [titulo]="persona() ? 'Evolución del IMC' : 'Resultados de IMC'"
+      unidad="kg/m²" [evaluaciones]="puntosImc()" [referenciaImc]="true"/>
+  }
+  @if (persona() && tipoAplicado() !== 'IMC') {
+    <app-grafico-evolucion titulo="Evolución de la altura del salto" unidad="cm" [evaluaciones]="puntosSalto()"/>
+  }
+  @if (tipoAplicado() !== 'SALTO_VERTICAL') {
+    <section class="panel distribucion-imc"><h2>Clasificación del IMC</h2>
+      @if (imcs().length) { @for (categoria of categorias(); track categoria.etiqueta) { <div class="categoria"><div><span>{{ categoria.etiqueta }}</span><span>{{ categoria.cantidad }} · {{ 100 * categoria.cantidad / imcs().length | number:'1.0-0' }} %</span></div><div class="pista"><span [class.bajo-peso]="categoria.codigo === 'BAJO_PESO'" [class.normal]="categoria.codigo === 'NORMAL'" [class.sobrepeso]="categoria.codigo === 'SOBREPESO'" [class.obesidad]="categoria.codigo === 'OBESIDAD'" [style.width.%]="100 * categoria.cantidad / imcs().length"></span></div></div> } }
+      @else { <p class="muted">Sin clasificaciones para mostrar.</p> }
+    </section>
+  }
 </div>
 
 <section class="panel">
