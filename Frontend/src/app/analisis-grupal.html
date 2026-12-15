@@ -1,0 +1,59 @@
+<section class="panel analisis-grupal" [attr.aria-label]="titulo()">
+  <h3>{{ titulo() }}</h3>
+  @let media = promedio();
+  <dl class="resumen-grupal">
+    <div><dt>Evaluaciones</dt><dd>{{ delTipo().length }}</dd></div>
+    <div><dt>Trabajadores evaluados</dt><dd>{{ resultados().length }}</dd></div>
+    <div>
+      <dt>{{ esImc() ? 'IMC promedio' : 'Altura promedio' }}</dt>
+      <dd>@if (media !== null) { {{ media | number:'1.2-2' }} <small>{{ unidad() }}</small> } @else { — }</dd>
+    </div>
+    @if (!esImc()) {
+      <div>
+        <dt>Potencia pico promedio</dt>
+        @let potencia = promedioPotencia();
+        <dd>@if (potencia !== null) { {{ potencia | number:'1.2-2' }} <small>W</small> } @else { — }</dd>
+      </div>
+    }
+  </dl>
+  @if (media !== null) {
+    <div class="detalle-grupal">
+      <div class="comparacion">
+        <h4>{{ esImc() ? 'IMC por trabajador' : 'Altura del salto por trabajador' }}</h4>
+        <p class="leyenda"><span aria-hidden="true"></span> Promedio del grupo: {{ media | number:'1.2-2' }} {{ unidad() }}</p>
+        <ol class="barras" [attr.aria-label]="esImc() ? 'Comparación de IMC por trabajador' : 'Comparación de altura por trabajador'">
+          @for (resultado of visibles(); track resultado.id) {
+            <li>
+              <span class="trabajador">{{ resultado.nombre }}</span>
+              <span class="pista" aria-hidden="true">
+                <span class="barra" [style.width.%]="ancho(resultado.valor)"></span>
+                <span class="referencia" [style.left.%]="ancho(media)"></span>
+              </span>
+              <b>{{ resultado.valor | number:'1.2-2' }} {{ unidad() }}</b>
+            </li>
+          }
+        </ol>
+        @if (totalPaginas() > 1) {
+          <div class="paginacion-grupal" role="group" aria-label="Páginas del gráfico comparativo">
+            <button type="button" class="secondary" [disabled]="pagina() === 1" (click)="pagina.set(pagina() - 1)">Anterior</button>
+            <span aria-live="polite">Página {{ pagina() }} de {{ totalPaginas() }}</span>
+            <button type="button" class="secondary" [disabled]="pagina() === totalPaginas()" (click)="pagina.set(pagina() + 1)">Siguiente</button>
+          </div>
+        }
+      </div>
+      <div class="distribucion">
+        <h4>{{ esImc() ? 'Distribución por clasificación de IMC' : 'Altura respecto del promedio del grupo' }}</h4>
+        <ul>
+          @for (categoria of distribucion(); track categoria.etiqueta) {
+            <li>
+              <div><span>{{ categoria.etiqueta }}</span><span>{{ categoria.cantidad }} · {{ 100 * categoria.cantidad / resultados().length | number:'1.0-1' }} %</span></div>
+              <div class="pista" aria-hidden="true"><span class="barra" [style.width.%]="100 * categoria.cantidad / resultados().length"></span></div>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  } @else {
+    <p class="muted" role="status">No hay evaluaciones de este tipo para la empresa y el periodo seleccionados.</p>
+  }
+</section>

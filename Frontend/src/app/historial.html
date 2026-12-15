@@ -55,6 +55,18 @@
 
 @if (ocupado()) { <p class="muted" role="status">Consultando evaluaciones…</p> }
 
+@if (consultaGrupal(); as grupo) {
+  <section aria-labelledby="titulo-grupal">
+    <h2 id="titulo-grupal" class="titulo-evolucion">Análisis grupal de {{ empresaAplicada()?.razonSocial ?? 'la empresa' }}</h2>
+    <p class="muted base-grupal">Los promedios, la distribución y los gráficos usan la evaluación más reciente de cada trabajador dentro del periodo consultado.</p>
+    @if (grupo.tipo !== 'SALTO_VERTICAL') {
+      <app-analisis-grupal tipo="IMC" [evaluaciones]="grupo.evaluaciones"/>
+    }
+    @if (grupo.tipo !== 'IMC') {
+      <app-analisis-grupal tipo="SALTO_VERTICAL" [evaluaciones]="grupo.evaluaciones"/>
+    }
+  </section>
+} @else {
 @if (persona(); as trabajador) {
   <h2 class="titulo-evolucion">Evolución de {{ trabajador.nombres }} {{ trabajador.apellidos }}</h2>
 }
@@ -121,6 +133,7 @@
     </section>
   }
 </div>
+}
 
 <section class="panel">
   <h2>Historial de evaluaciones</h2>

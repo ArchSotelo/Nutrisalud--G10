@@ -2,6 +2,7 @@ import { DatePipe, DecimalPipe, formatDate, NgTemplateOutlet } from '@angular/co
 import { Component, computed, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { AnalisisGrupal } from './analisis-grupal';
 import { Api, clasificaciones, DashboardEvaluaciones, FiltrosDashboard, Empresa, Imc, mensajeError, Salto, Trabajador } from './api';
 import { generarReporteImc } from './reporte-imc-pdf';
 import { generarReporteSalto } from './reporte-salto-pdf';
@@ -13,7 +14,7 @@ type FilaHistorial = ({ tipo: 'imc'; registro: Imc } | { tipo: 'salto'; registro
 
 @Component({
   selector: 'app-historial',
-  imports: [FormsModule, DatePipe, DecimalPipe, NgTemplateOutlet, GraficoEvolucion],
+  imports: [FormsModule, DatePipe, DecimalPipe, NgTemplateOutlet, GraficoEvolucion, AnalisisGrupal],
   templateUrl: './historial.html',
   styleUrl: './historial.css'
 })
@@ -27,6 +28,10 @@ export class Historial implements OnInit {
   readonly idEmpresa = signal<number | null>(null);
   readonly busquedaTrabajador = signal('');
   readonly consulta = signal<DashboardEvaluaciones | null>(null);
+  readonly consultaGrupal = computed(() => {
+    const consulta = this.consulta();
+    return consulta && consulta.idEmpresa !== null && consulta.idTrabajador === null ? consulta : null;
+  });
   readonly tipoAplicado = computed(() => this.consulta()?.tipo ?? 'AMBAS');
   readonly historial = computed(() => (this.consulta()?.evaluaciones ?? []).map(filaHistorial));
   readonly detalle = signal<FilaHistorial | null>(null);
