@@ -17,6 +17,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import pe.edu.cibertec.nutrisalud.security.UsuarioAutenticado;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -128,22 +130,31 @@ class EvaluacionImcMySqlTest {
 
     @Test
     void listaEvaluacionesRecientesConLimiteYOrden() throws Exception {
-        for (int i = 0; i < 21; i++) {
+        // La consulta es global y la base de pruebas puede contener datos de ejemplo.
+        LocalDateTime ultima = jdbc.queryForObject(
+                "SELECT MAX(fecha_evaluacion) FROM evaluacion_imc", LocalDateTime.class);
+        LocalDateTime inicio = ultima == null ? LocalDateTime.of(2026, 1, 1, 12, 0)
+                : ultima.withNano(0).plusMinutes(1);
+
+        // Insertar en orden inverso permite detectar si se ordena solo por ID.
+        for (int i = 20; i >= 0; i--) {
             jdbc.update("""
                     INSERT INTO evaluacion_imc
                         (id_trabajador, id_usuario, fecha_evaluacion, peso_kg, talla_m, imc, clasificacion)
-                    VALUES (?, ?, TIMESTAMPADD(MINUTE, ?, '2026-01-01 12:00:00'), 70, 1.75, 22.86, 'NORMAL')
-                    """, trabajador, medico, i);
+                    VALUES (?, ?, ?, 70, 1.75, 22.86, 'NORMAL')
+                    """, trabajador, medico, inicio.plusMinutes(i));
         }
 
-        ejecutar(get("/api/evaluaciones-imc/recientes"))
+        ResultActions recientes = ejecutar(get("/api/evaluaciones-imc/recientes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(20))
                 .andExpect(jsonPath("$[0].trabajador.nombres").value("Ana"))
                 .andExpect(jsonPath("$[0].trabajador.tipoDocumento").value("DNI"))
-                .andExpect(jsonPath("$[0].trabajador.nroDocumento").value(DOCUMENTO))
-                .andExpect(jsonPath("$[0].fechaEvaluacion").value("2026-01-01T12:20:00Z"))
-                .andExpect(jsonPath("$[19].fechaEvaluacion").value("2026-01-01T12:01:00Z"));
+                .andExpect(jsonPath("$[0].trabajador.nroDocumento").value(DOCUMENTO));
+        for (int i = 0; i < 20; i++) {
+            String fecha = inicio.plusMinutes(20 - i).toInstant(ZoneOffset.UTC).toString();
+            recientes.andExpect(jsonPath("$[" + i + "].fechaEvaluacion").value(fecha));
+        }
     }
 
     @ParameterizedTest

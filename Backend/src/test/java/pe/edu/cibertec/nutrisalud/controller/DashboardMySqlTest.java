@@ -29,6 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnabledIfEnvironmentVariable(named = "TEST_DB_URL", matches = ".*/nutrisalud_v4_test(\\?.*)?")
 class DashboardMySqlTest {
     private static final String DIA = "2026-12-01";
+    // En consultas globales, el médico creado en cada prueba identifica sus propias evaluaciones.
+    private static final String EVALUACIONES_PRUEBA = "$.evaluaciones[?(@.idUsuario == %d)]";
 
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
@@ -136,7 +138,12 @@ class DashboardMySqlTest {
 
         mvc.perform(get("/api/dashboard/evaluaciones").param("tipo", "SALTO_VERTICAL"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.evaluaciones[*].alturaSaltoCm").value(contains(40.0, 50.0)));
+                .andExpect(jsonPath("$.tipo").value("SALTO_VERTICAL"))
+                .andExpect(jsonPath("$.evaluaciones[*].imc").isEmpty())
+                .andExpect(jsonPath(EVALUACIONES_PRUEBA + ".idTrabajador", medico)
+                        .value(contains(primera.intValue(), externo.intValue())))
+                .andExpect(jsonPath(EVALUACIONES_PRUEBA + ".alturaSaltoCm", medico)
+                        .value(contains(40.0, 50.0)));
     }
 
     @Test
@@ -147,11 +154,11 @@ class DashboardMySqlTest {
 
         mvc.perform(get("/api/dashboard/evaluaciones").param("desde", DIA))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.evaluaciones[*].idTrabajador")
+                .andExpect(jsonPath(EVALUACIONES_PRUEBA + ".idTrabajador", medico)
                         .value(contains(segundo.intValue(), externo.intValue())));
         mvc.perform(get("/api/dashboard/evaluaciones").param("hasta", DIA))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.evaluaciones[*].idTrabajador")
+                .andExpect(jsonPath(EVALUACIONES_PRUEBA + ".idTrabajador", medico)
                         .value(contains(externo.intValue(), primera.intValue())));
     }
 
