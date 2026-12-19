@@ -1,0 +1,43 @@
+@if (estado.abierto()) {
+  <section class="chat" aria-label="Asistente virtual NutriSalud">
+    <header class="chat-cabecera">
+      <span class="chat-marca" aria-hidden="true">✦</span>
+      <div><h2>Asistente NutriSalud</h2><p>Orientación de demostración</p></div>
+      <button type="button" class="cerrar" aria-label="Cerrar asistente" (click)="estado.cerrar()">×</button>
+    </header>
+    <div #conversacion class="chat-contenido" aria-live="polite" aria-relevant="additions text">
+      <div class="mensaje asistente">Hola, puedo ayudarte a usar NutriSalud. Elige una pregunta o escribe sobre uno de los temas disponibles.</div>
+      <p class="privacidad">No ingreses nombres, documentos ni resultados de salud.</p>
+      @for (mensaje of mensajes(); track $index) {
+        <div class="mensaje" [class.medico]="mensaje.autor === 'medico'" [class.asistente]="mensaje.autor === 'asistente'">
+          <span class="sr-only">{{ mensaje.autor === 'medico' ? 'Tú: ' : 'Asistente: ' }}</span>{{ mensaje.texto }}
+          @if (mensaje.ruta && (api.sesion()?.rol === 'MEDICO' || ['/trabajadores', '/empresas', '/usuarios'].includes(mensaje.ruta))) {
+            <a [routerLink]="mensaje.ruta" (click)="estado.cerrar()">{{ mensaje.enlace }} →</a>
+          }
+        </div>
+      }
+      @if (escribiendo()) {
+        <div class="mensaje asistente escribiendo" role="status" aria-label="El asistente está escribiendo">
+          <span class="sr-only">El asistente está escribiendo</span>
+          <span class="puntos" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+      } @else {
+      <div class="sugerencias" aria-label="Preguntas sugeridas">
+        @if (mensajes().length) { <p class="privacidad">¿Qué más deseas consultar?</p> }
+        @for (tema of sugerencias(); track tema.pregunta) { <button type="button" (click)="enviar(tema.pregunta)">{{ tema.pregunta }}</button> }
+        @if (totalPaginasSugerencias() > 1) {
+          <button type="button" class="mas-preguntas" (click)="cambiarPaginaSugerencias()">Ver más preguntas · {{ paginaSugerencias() + 1 }}/{{ totalPaginasSugerencias() }}</button>
+        }
+      </div>
+      }
+    </div>
+    <form class="chat-formulario" (ngSubmit)="enviar(texto)">
+      <label for="mensaje-asistente" class="sr-only">Escribe tu pregunta</label>
+      <input id="mensaje-asistente" name="mensaje" [(ngModel)]="texto" maxlength="500" autocomplete="off" placeholder="Escribe tu pregunta">
+      <button type="submit" [disabled]="!texto.trim() || escribiendo()" aria-label="Enviar pregunta">Enviar</button>
+    </form>
+  </section>
+}
+<button type="button" class="burbuja" [attr.aria-expanded]="estado.abierto()" [attr.aria-label]="estado.abierto() ? 'Cerrar asistente virtual' : 'Abrir asistente virtual'" (click)="estado.abierto() ? estado.cerrar() : estado.abrir()">
+  @if (estado.abierto()) { <span aria-hidden="true">×</span> } @else { <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5h16v11H9l-5 3v-14Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 10h8M8 13h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Asistente</span> }
+</button>

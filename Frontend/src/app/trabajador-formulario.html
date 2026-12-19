@@ -41,15 +41,29 @@
       <section class="bloque" aria-labelledby="empresa-contacto">
         <h2 id="empresa-contacto">Empresa y contacto</h2>
         <div class="campos">
-          <label>Empresa <span class="obligatorio" aria-hidden="true">*</span>
-            <select name="idEmpresa" [(ngModel)]="datos.idEmpresa" required
-                    [disabled]="cargandoEmpresas() || !empresasDisponibles().length">
-              <option [ngValue]="null">{{ cargandoEmpresas() ? 'Cargando empresas…' : 'Selecciona una empresa' }}</option>
-              @for (empresa of empresasDisponibles(); track empresa.idEmpresa) {
-                <option [ngValue]="empresa.idEmpresa">{{ empresa.razonSocial }} · RUC {{ empresa.ruc }}{{ empresa.estado ? '' : ' (empresa actual, inactiva)' }}</option>
-              }
-            </select>
-          </label>
+          <div class="buscador-empresa">
+            <label for="buscar-empresa">Empresa <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input id="buscar-empresa" type="text" role="combobox" autocomplete="off"
+                   placeholder="Buscar por razón social o RUC" [ngModel]="busquedaEmpresa()"
+                   [ngModelOptions]="{standalone: true}" (ngModelChange)="buscarEmpresa($event)"
+                   (focus)="abrirEmpresas()" (blur)="cerrarEmpresas()" (keydown)="tecladoEmpresa($event)"
+                   [disabled]="cargandoEmpresas() || !empresasDisponibles().length"
+                   aria-autocomplete="list" aria-required="true" aria-controls="opciones-empresa" [attr.aria-expanded]="listaEmpresasAbierta()"
+                   [attr.aria-activedescendant]="listaEmpresasAbierta() && empresaActiva() >= 0 ? 'empresa-opcion-' + empresaActiva() : null"
+                   aria-describedby="ayuda-empresa" [attr.aria-invalid]="!empresaValida() && busquedaEmpresa() ? 'true' : null">
+            <small id="ayuda-empresa" class="ayuda">Busca y selecciona una empresa de la lista.</small>
+            @if (listaEmpresasAbierta()) {
+              <div class="opciones-empresa" id="opciones-empresa" role="listbox" aria-label="Empresas disponibles">
+                @for (empresa of empresasFiltradas(); track empresa.idEmpresa; let i = $index) {
+                  <div role="option" [id]="'empresa-opcion-' + i" [class.opcion-activa]="empresaActiva() === i"
+                       [attr.aria-selected]="datos.idEmpresa === empresa.idEmpresa"
+                       (pointerdown)="$event.preventDefault()" (click)="seleccionarEmpresa(empresa)">
+                    <strong>{{ empresa.razonSocial }}</strong><span>RUC {{ empresa.ruc }}{{ empresa.estado ? '' : ' · Empresa actual inactiva' }}</span>
+                  </div>
+                } @empty { <p class="sin-empresas" role="status">No se encontraron empresas.</p> }
+              </div>
+            }
+          </div>
           <label>Correo electrónico <span class="obligatorio" aria-hidden="true">*</span>
             <input name="correo" [(ngModel)]="datos.correo" type="email" maxlength="254" required email autocomplete="email" placeholder="nombre@ejemplo.com">
           </label>

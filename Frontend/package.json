@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "start": "ng serve",
-    "build": "ng build"
+    "build": "ng build",
+    "test": "esbuild tests/dashboard.test.mjs tests/asistente.test.mjs --bundle --platform=node --packages=external --format=esm --outdir=dist/tests --out-extension:.js=.mjs && node --test dist/tests/dashboard.test.mjs dist/tests/asistente.test.mjs"
   },
   "dependencies": {
     "@angular/common": "20.3.34",
@@ -21,6 +22,7 @@
     "@angular/build": "20.3.42",
     "@angular/cli": "20.3.42",
     "@angular/compiler-cli": "20.3.34",
+    "esbuild": "0.28.1",
     "typescript": "5.9.3"
   }
 }

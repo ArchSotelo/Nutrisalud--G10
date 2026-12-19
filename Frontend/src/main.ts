@@ -40,7 +40,7 @@ const rutas: Routes = [
       { path: 'imc', component: EvaluacionImc, data: { rol: 'MEDICO', tipo: 'imc' }, title: 'Evaluación IMC · NutriSalud' },
       { path: 'salto', component: SaltoVertical, data: { rol: 'MEDICO' }, title: 'Salto vertical · NutriSalud' },
       { path: 'historial', component: Historial, data: { rol: 'MEDICO' }, title: 'Dashboard e historial · NutriSalud' },
-      { path: 'asistente', component: Asistente, data: { rol: 'MEDICO' }, title: 'Asistente virtual · NutriSalud' },
+      { path: 'asistente', component: Asistente, data: { rol: 'ADMIN' }, title: 'Asistente virtual · NutriSalud' },
       { path: '', pathMatch: 'full', redirectTo: 'trabajadores' }
     ]
   },

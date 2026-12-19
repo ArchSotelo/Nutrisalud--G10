@@ -1,11 +1,12 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Api, mensajeError } from './api';
+import { AsistenteChat, EstadoAsistente } from './asistente-chat';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AsistenteChat],
   template: `
     @if (api.sesion(); as sesion) {
       <header class="topbar">
@@ -38,6 +39,10 @@ import { Api, mensajeError } from './api';
                 <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#usuarios"/></svg>
                 <span>Usuarios</span>
               </a>
+              <a routerLink="/asistente" routerLinkActive="active" ariaCurrentWhenActive="page">
+                <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#asistente"/></svg>
+                <span>Asistente virtual</span>
+              </a>
             } @else if (sesion.rol === 'MEDICO') {
               <a routerLink="/historial" routerLinkActive="active" ariaCurrentWhenActive="page">
                 <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#historial"/></svg>
@@ -56,10 +61,6 @@ import { Api, mensajeError } from './api';
               <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#trabajadores"/></svg>
               <span>Trabajadores</span>
             </a>
-              <a routerLink="/asistente" routerLinkActive="active" ariaCurrentWhenActive="page">
-                <svg class="icono-menu" aria-hidden="true" focusable="false"><use href="iconos-navegacion.svg#asistente"/></svg>
-                <span>Asistente virtual</span>
-              </a>
             }
           </nav>
         </aside>
@@ -69,19 +70,24 @@ import { Api, mensajeError } from './api';
         <router-outlet />
       </main>
     </div>
+    @if (api.sesion()?.rol === 'MEDICO') { <app-asistente-chat /> }
   `
 })
 export class App {
   readonly api = inject(Api);
   private readonly router = inject(Router);
+  private readonly asistente = inject(EstadoAsistente);
   readonly error = signal('');
   readonly saliendo = signal(false);
+
+  constructor() { effect(() => { if (!this.api.sesion()) this.asistente.cerrar(); }); }
 
   async salir() {
     this.saliendo.set(true);
     this.error.set('');
     try {
       await this.api.salir();
+      this.asistente.cerrar();
       await this.router.navigateByUrl('/login');
     } catch (error) {
       this.error.set(mensajeError(error));
@@ -138,12 +144,19 @@ export class Inicio implements OnInit {
 
 @Component({
   selector: 'app-asistente',
+  imports: [AsistenteChat],
   template: `
-    <header class="page-heading"><h1>Asistente virtual</h1><p>Orientación general sobre las evaluaciones.</p></header>
+    <header class="page-heading"><h1>Asistente virtual</h1><p>Orientación general para utilizar NutriSalud.</p></header>
     <section class="panel">
-      <h2>Asistente virtual</h2>
-      <p class="notice">Servicio pendiente de integración.</p>
+      <h2>¿Necesitas ayuda?</h2>
+      <p>Consulta las preguntas frecuentes sobre trabajadores, evaluaciones e historial.</p>
+      <p class="notice">Respuestas de demostración. No ingreses datos personales ni resultados de salud.</p>
+      <button type="button" class="primary" (click)="asistente.abrir()">Abrir asistente</button>
     </section>
+    <app-asistente-chat />
   `
 })
-export class Asistente {}
+export class Asistente implements OnInit {
+  readonly asistente = inject(EstadoAsistente);
+  ngOnInit() { this.asistente.abrir(); }
+}

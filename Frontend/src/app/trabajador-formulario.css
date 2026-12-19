@@ -26,3 +26,11 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .bloque, .adicionales, .pie { padding-inline: 16px; }
   .campos { grid-template-columns: minmax(0, 1fr); }
 }
+.buscador-empresa { position: relative; min-width: 0; }
+.buscador-empresa input { width: 100%; }
+.opciones-empresa { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; max-height: 230px; overflow-y: auto; background: var(--white); border: 1px solid var(--field-border); border-radius: 8px; box-shadow: 0 8px 20px rgb(20 61 53 / 14%); }
+.opciones-empresa [role="option"] { cursor: pointer; padding: 9px 12px; }
+.opciones-empresa [role="option"]:hover, .opciones-empresa .opcion-activa { background: var(--mint); }
+.opciones-empresa strong, .opciones-empresa span { display: block; overflow-wrap: anywhere; }
+.opciones-empresa span { color: var(--muted); font-size: .8rem; }
+.sin-empresas { padding: 12px; color: var(--muted); }

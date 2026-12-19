@@ -1,3 +1,4 @@
+import { desplazarResultado } from './desplazar-resultado';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
@@ -205,10 +206,11 @@ export class EvaluacionImc implements OnInit {
     }
   }
 
-  async ver(resultado: Imc) {
+  async ver(resultado: Imc, panel: HTMLElement) {
     if (this.ocupado()) return;
     this.previa.set(null);
     this.resultado.set(resultado);
+    desplazarResultado(panel);
     this.historial.set([]);
     this.aviso.set('');
     await this.cargarHistorial(resultado.idTrabajador);

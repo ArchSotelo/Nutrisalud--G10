@@ -1,3 +1,4 @@
+import { desplazarResultado } from './desplazar-resultado';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
@@ -121,9 +122,9 @@ export class SaltoVertical implements OnInit {
       if (this.filtro().trim() === texto && !(error instanceof HttpErrorResponse && error.status === 404)) this.errorBusqueda.set(mensajeError(error));
     } finally { this.buscando.set(false); }
   }
-  async ver(fila: Salto) {
+  async ver(fila: Salto, panel: HTMLElement) {
     if (this.ocupado()) return;
-    this.previa.set(null); this.resultado.set(fila); this.historial.set([]); this.aviso.set('');
+    this.previa.set(null); this.resultado.set(fila); desplazarResultado(panel); this.historial.set([]); this.aviso.set('');
     await this.cargarHistorial(fila);
   }
   abrirPdf(fila: Salto) {

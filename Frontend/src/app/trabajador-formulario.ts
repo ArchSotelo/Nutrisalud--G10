@@ -22,9 +22,17 @@ export class TrabajadorFormulario implements OnInit {
   readonly error = signal('');
   readonly cargandoEmpresas = signal(true);
   readonly errorEmpresas = signal('');
+  readonly busquedaEmpresa = signal('');
+  readonly listaEmpresasAbierta = signal(false);
+  readonly empresaActiva = signal(-1);
   readonly empresasDisponibles = computed(() => this.empresas().filter(
     empresa => empresa.estado || empresa.idEmpresa === this.idEmpresaOriginal()
   ));
+  readonly empresasFiltradas = computed(() => {
+    const termino = this.normalizar(this.busquedaEmpresa().trim());
+    return this.empresasDisponibles().filter(empresa => !termino ||
+      this.normalizar(empresa.razonSocial).includes(termino) || empresa.ruc.includes(termino));
+  });
 
   datos: DatosTrabajador = {
     idEmpresa: null, tipoDocumento: 'DNI', nroDocumento: '', nombres: '', apellidos: '',
@@ -46,6 +54,7 @@ export class TrabajadorFormulario implements OnInit {
         await this.api.consultarTrabajador(this.id);
       this.datos = datos;
       this.idEmpresaOriginal.set(datos.idEmpresa);
+      this.mostrarEmpresaSeleccionada();
       this.listo.set(true);
     } catch (error) {
       this.error.set(mensajeError(error));
@@ -59,10 +68,68 @@ export class TrabajadorFormulario implements OnInit {
     this.errorEmpresas.set('');
     try {
       this.empresas.set(await this.api.listarEmpresas());
+      this.mostrarEmpresaSeleccionada();
     } catch (error) {
       this.errorEmpresas.set(mensajeError(error));
     } finally {
       this.cargandoEmpresas.set(false);
+    }
+  }
+
+  private normalizar(texto: string) {
+    return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  }
+
+  private mostrarEmpresaSeleccionada() {
+    const seleccionada = this.empresasDisponibles().find(empresa => empresa.idEmpresa === this.datos.idEmpresa);
+    if (seleccionada) this.busquedaEmpresa.set(this.etiquetaEmpresa(seleccionada));
+  }
+
+  etiquetaEmpresa(empresa: Empresa) {
+    return `${empresa.razonSocial} · RUC ${empresa.ruc}${empresa.estado ? '' : ' (empresa actual, inactiva)'}`;
+  }
+
+  buscarEmpresa(valor: string) {
+    this.busquedaEmpresa.set(valor);
+    this.datos.idEmpresa = null;
+    this.empresaActiva.set(-1);
+    this.listaEmpresasAbierta.set(true);
+  }
+
+  seleccionarEmpresa(empresa: Empresa) {
+    this.datos.idEmpresa = empresa.idEmpresa;
+    this.busquedaEmpresa.set(this.etiquetaEmpresa(empresa));
+    this.listaEmpresasAbierta.set(false);
+    this.empresaActiva.set(-1);
+  }
+
+  abrirEmpresas() {
+    if (this.datos.idEmpresa !== null) this.busquedaEmpresa.set('');
+    this.empresaActiva.set(-1);
+    this.listaEmpresasAbierta.set(true);
+  }
+
+  cerrarEmpresas() {
+    this.listaEmpresasAbierta.set(false);
+    this.empresaActiva.set(-1);
+    this.mostrarEmpresaSeleccionada();
+  }
+
+  tecladoEmpresa(evento: KeyboardEvent) {
+    if (evento.key === 'Escape') { this.cerrarEmpresas(); evento.preventDefault(); return; }
+    if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+      evento.preventDefault();
+      if (!this.listaEmpresasAbierta()) this.abrirEmpresas();
+      const total = this.empresasFiltradas().length;
+      if (total) {
+        this.empresaActiva.update(i => evento.key === 'ArrowDown' ? Math.min(i + 1, total - 1) : (i <= 0 ? total - 1 : i - 1));
+        const indice = this.empresaActiva();
+        setTimeout(() => document.getElementById('empresa-opcion-' + indice)?.scrollIntoView({ block: 'nearest' }));
+      }
+    } else if (evento.key === 'Enter' && this.listaEmpresasAbierta()) {
+      evento.preventDefault();
+      const empresa = this.empresasFiltradas()[this.empresaActiva()];
+      if (empresa) this.seleccionarEmpresa(empresa);
     }
   }
 

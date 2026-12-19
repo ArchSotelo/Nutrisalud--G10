@@ -38,7 +38,7 @@
     </form>
   </section>
 
-  <section class="panel resultado" aria-labelledby="titulo-resultado">
+  <section #panelResultado class="panel resultado" tabindex="-1" aria-labelledby="titulo-resultado">
     <h2 id="titulo-resultado">Resultado</h2>
     @if (resultado(); as fila) {
       <div class="resultado-cabecera">
@@ -135,7 +135,7 @@
                 <td><span class="clasificacion" [class.clasificacion-bajo]="fila.clasificacion === 'BAJO_PESO'"
                           [class.clasificacion-sobrepeso]="fila.clasificacion === 'SOBREPESO'"
                           [class.clasificacion-obesidad]="fila.clasificacion === 'OBESIDAD'">{{ clasificaciones[fila.clasificacion] }}</span></td>
-                <td><button type="button" class="text-button" [disabled]="ocupado()" [attr.aria-label]="'Ver evaluación ' + fila.idImc" (click)="ver(fila)">Ver resultado ›</button> <button type="button" class="text-button" [attr.aria-label]="'Abrir PDF de la evaluación ' + fila.idImc" (click)="abrirPdf(fila)">Abrir PDF</button></td>
+                <td><button type="button" class="text-button" [disabled]="ocupado()" [attr.aria-label]="'Ver evaluación ' + fila.idImc" (click)="ver(fila, panelResultado)">Ver resultado ›</button> <button type="button" class="text-button" [attr.aria-label]="'Abrir PDF de la evaluación ' + fila.idImc" (click)="abrirPdf(fila)">Abrir PDF</button></td>
               </tr>
             }
           }
